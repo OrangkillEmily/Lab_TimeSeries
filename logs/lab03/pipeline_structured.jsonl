@@ -436,3 +436,84 @@
 {"timestamp": "2026-11-30 08:35:39", "run_id": "report_fix_20261127", "stage": "REPORTING", "status": "START", "message": "Writing Lab03_Report.{md,html,pdf}"}
 {"timestamp": "2026-11-30 08:35:45", "run_id": "report_fix_20261127", "stage": "REPORTING", "status": "SUCCESS", "message": "Completed in 6.00s | report -> C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\Lab03_Report.pdf"}
 {"timestamp": "2026-11-30 08:35:45", "run_id": "report_fix_20261127", "stage": "PIPELINE", "status": "SUCCESS", "message": "Lab 03 pipeline COMPLETED in 95.6s | champion=Linear Regression"}
+{"timestamp": "2026-11-30 08:55:09", "run_id": "report_fix_20261127", "stage": "PIPELINE", "status": "START", "message": "Lab 03 pipeline starting | run_id=report_fix_20261127 | fast=False | run_cv=True"}
+{"timestamp": "2026-11-30 08:55:09", "run_id": "report_fix_20261127", "stage": "DATA_INGESTION", "status": "START", "message": "Loading and regularizing AEP_hourly.csv"}
+{"timestamp": "2026-11-30 08:55:11", "run_id": "report_fix_20261127", "stage": "DATA_INGESTION", "status": "SUCCESS", "message": "Completed in 1.41s | 121,296 hourly rows | 2004-10-01 01:00:00 -> 2018-08-03 00:00:00"}
+{"timestamp": "2026-11-30 08:55:11", "run_id": "report_fix_20261127", "stage": "FEATURE_ENGINEERING", "status": "START", "message": "Building causal lag/rolling/calendar features"}
+{"timestamp": "2026-11-30 08:55:11", "run_id": "report_fix_20261127", "stage": "FEATURE_ENGINEERING", "status": "SUCCESS", "message": "Completed in 0.24s | X=(121128, 22), y=(121128,), leakage check passed"}
+{"timestamp": "2026-11-30 08:55:11", "run_id": "report_fix_20261127", "stage": "DATA_SPLITTING", "status": "START", "message": "Chronological 70/15/15 split"}
+{"timestamp": "2026-11-30 08:55:11", "run_id": "report_fix_20261127", "stage": "DATA_SPLITTING", "status": "SUCCESS", "message": "Completed in 0.01s | train=84789, val=18169, test=18170"}
+{"timestamp": "2026-11-30 08:55:11", "run_id": "report_fix_20261127", "stage": "CROSS_VALIDATION", "status": "START", "message": "5-fold expanding-window CV on Train"}
+{"timestamp": "2026-11-30 08:56:02", "run_id": "report_fix_20261127", "stage": "CROSS_VALIDATION", "status": "SUCCESS", "message": "Completed in 51.32s | 5 folds x 5 models = 25 rows"}
+{"timestamp": "2026-11-30 08:56:02", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "START", "message": "Fitting candidates on Train, scoring on Validation"}
+{"timestamp": "2026-11-30 08:56:02", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "Naive Last-Value: validation RMSE=534.446 (fit=0.00s)"}
+{"timestamp": "2026-11-30 08:56:02", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "Linear Regression: validation RMSE=246.137 (fit=0.03s)"}
+{"timestamp": "2026-11-30 08:56:05", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "CART: validation RMSE=322.511 (fit=3.07s)"}
+{"timestamp": "2026-11-30 08:56:13", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "Random Forest: validation RMSE=493.904 (fit=7.16s)"}
+{"timestamp": "2026-11-30 08:56:13", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "XGBoost-style: validation RMSE=777.448 (fit=0.75s)"}
+{"timestamp": "2026-11-30 08:56:13", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "SUCCESS", "message": "Completed in 11.14s | champion=Linear Regression (validation RMSE=246.14)"}
+{"timestamp": "2026-11-30 08:56:13", "run_id": "report_fix_20261127", "stage": "EVALUATION", "status": "START", "message": "Refitting on Train+Validation, scoring held-out Test"}
+{"timestamp": "2026-11-30 08:56:29", "run_id": "report_fix_20261127", "stage": "EVALUATION", "status": "SUCCESS", "message": "Completed in 15.29s | champion Test RMSE=228.49"}
+{"timestamp": "2026-11-30 08:56:29", "run_id": "report_fix_20261127", "stage": "INFERENCE", "status": "START", "message": "Recursive multi-step forecast beyond the last observation"}
+{"timestamp": "2026-11-30 08:56:29", "run_id": "report_fix_20261127", "stage": "INFERENCE", "status": "SUCCESS", "message": "Completed in 0.35s | 24h forecast 2018-08-03 01:00:00 -> 2018-08-04 00:00:00"}
+{"timestamp": "2026-11-30 08:56:29", "run_id": "report_fix_20261127", "stage": "VISUALIZATION", "status": "START", "message": "Saving all evaluation figures"}
+{"timestamp": "2026-11-30 08:56:36", "run_id": "report_fix_20261127", "stage": "VISUALIZATION", "status": "SUCCESS", "message": "Completed in 6.62s | 10 figures written to C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\figures\\report_fix_20261127"}
+{"timestamp": "2026-11-30 08:56:36", "run_id": "report_fix_20261127", "stage": "MODEL_SUMMARY", "status": "START", "message": "Writing model_summary.{csv,json,md} and side metric files"}
+{"timestamp": "2026-11-30 08:56:36", "run_id": "report_fix_20261127", "stage": "MODEL_SUMMARY", "status": "SUCCESS", "message": "Completed in 0.13s | 5 models written to C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\model_summary\\lab03"}
+{"timestamp": "2026-11-30 08:56:36", "run_id": "report_fix_20261127", "stage": "REPORTING", "status": "START", "message": "Writing Lab03_Report.{md,html,pdf}"}
+{"timestamp": "2026-11-30 08:56:43", "run_id": "report_fix_20261127", "stage": "REPORTING", "status": "SUCCESS", "message": "Completed in 6.82s | report -> C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\Lab03_Report.pdf"}
+{"timestamp": "2026-11-30 08:56:43", "run_id": "report_fix_20261127", "stage": "PIPELINE", "status": "SUCCESS", "message": "Lab 03 pipeline COMPLETED in 93.4s | champion=Linear Regression"}
+{"timestamp": "2026-11-30 08:57:12", "run_id": "unittest_fast_run", "stage": "PIPELINE", "status": "START", "message": "Lab 03 pipeline starting | run_id=unittest_fast_run | fast=True | run_cv=True"}
+{"timestamp": "2026-11-30 08:57:12", "run_id": "unittest_fast_run", "stage": "DATA_INGESTION", "status": "START", "message": "Loading and regularizing AEP_hourly.csv"}
+{"timestamp": "2026-11-30 08:57:13", "run_id": "unittest_fast_run", "stage": "DATA_INGESTION", "status": "SUCCESS", "message": "Completed in 0.44s | 3,500 hourly rows | 2018-03-10 05:00:00 -> 2018-08-03 00:00:00"}
+{"timestamp": "2026-11-30 08:57:13", "run_id": "unittest_fast_run", "stage": "FEATURE_ENGINEERING", "status": "START", "message": "Building causal lag/rolling/calendar features"}
+{"timestamp": "2026-11-30 08:57:13", "run_id": "unittest_fast_run", "stage": "FEATURE_ENGINEERING", "status": "SUCCESS", "message": "Completed in 0.03s | X=(3332, 22), y=(3332,), leakage check passed"}
+{"timestamp": "2026-11-30 08:57:13", "run_id": "unittest_fast_run", "stage": "DATA_SPLITTING", "status": "START", "message": "Chronological 70/15/15 split"}
+{"timestamp": "2026-11-30 08:57:13", "run_id": "unittest_fast_run", "stage": "DATA_SPLITTING", "status": "SUCCESS", "message": "Completed in 0.01s | train=2332, val=499, test=501"}
+{"timestamp": "2026-11-30 08:57:13", "run_id": "unittest_fast_run", "stage": "CROSS_VALIDATION", "status": "START", "message": "5-fold expanding-window CV on Train"}
+{"timestamp": "2026-11-30 08:57:14", "run_id": "unittest_fast_run", "stage": "CROSS_VALIDATION", "status": "SUCCESS", "message": "Completed in 1.40s | 5 folds x 5 models = 25 rows"}
+{"timestamp": "2026-11-30 08:57:14", "run_id": "unittest_fast_run", "stage": "TRAINING", "status": "START", "message": "Fitting candidates on Train, scoring on Validation"}
+{"timestamp": "2026-11-30 08:57:14", "run_id": "unittest_fast_run", "stage": "TRAINING", "status": "INFO", "message": "Naive Last-Value: validation RMSE=695.753 (fit=0.00s)"}
+{"timestamp": "2026-11-30 08:57:14", "run_id": "unittest_fast_run", "stage": "TRAINING", "status": "INFO", "message": "Linear Regression: validation RMSE=200.159 (fit=0.00s)"}
+{"timestamp": "2026-11-30 08:57:15", "run_id": "unittest_fast_run", "stage": "TRAINING", "status": "INFO", "message": "CART: validation RMSE=705.981 (fit=0.57s)"}
+{"timestamp": "2026-11-30 08:57:15", "run_id": "unittest_fast_run", "stage": "TRAINING", "status": "INFO", "message": "Random Forest: validation RMSE=1082.436 (fit=0.10s)"}
+{"timestamp": "2026-11-30 08:57:15", "run_id": "unittest_fast_run", "stage": "TRAINING", "status": "INFO", "message": "XGBoost-style: validation RMSE=2961.252 (fit=0.04s)"}
+{"timestamp": "2026-11-30 08:57:15", "run_id": "unittest_fast_run", "stage": "TRAINING", "status": "SUCCESS", "message": "Completed in 0.73s | champion=Linear Regression (validation RMSE=200.16)"}
+{"timestamp": "2026-11-30 08:57:15", "run_id": "unittest_fast_run", "stage": "EVALUATION", "status": "START", "message": "Refitting on Train+Validation, scoring held-out Test"}
+{"timestamp": "2026-11-30 08:57:15", "run_id": "unittest_fast_run", "stage": "EVALUATION", "status": "SUCCESS", "message": "Completed in 0.34s | champion Test RMSE=180.19"}
+{"timestamp": "2026-11-30 08:57:15", "run_id": "unittest_fast_run", "stage": "INFERENCE", "status": "START", "message": "Recursive multi-step forecast beyond the last observation"}
+{"timestamp": "2026-11-30 08:57:16", "run_id": "unittest_fast_run", "stage": "INFERENCE", "status": "SUCCESS", "message": "Completed in 0.19s | 24h forecast 2018-08-03 01:00:00 -> 2018-08-04 00:00:00"}
+{"timestamp": "2026-11-30 08:57:16", "run_id": "unittest_fast_run", "stage": "VISUALIZATION", "status": "START", "message": "Saving all evaluation figures"}
+{"timestamp": "2026-11-30 08:57:21", "run_id": "unittest_fast_run", "stage": "VISUALIZATION", "status": "SUCCESS", "message": "Completed in 5.55s | 10 figures written to C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\figures\\unittest_fast_run"}
+{"timestamp": "2026-11-30 08:57:21", "run_id": "unittest_fast_run", "stage": "MODEL_SUMMARY", "status": "START", "message": "Writing model_summary.{csv,json,md} and side metric files"}
+{"timestamp": "2026-11-30 08:57:21", "run_id": "unittest_fast_run", "stage": "MODEL_SUMMARY", "status": "SUCCESS", "message": "Completed in 0.23s | 5 models written to C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\model_summary\\lab03"}
+{"timestamp": "2026-11-30 08:57:21", "run_id": "unittest_fast_run", "stage": "REPORTING", "status": "START", "message": "Writing Lab03_Report.{md,html,pdf}"}
+{"timestamp": "2026-11-30 08:57:30", "run_id": "unittest_fast_run", "stage": "REPORTING", "status": "SUCCESS", "message": "Completed in 8.56s | report -> C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\Lab03_Report.pdf"}
+{"timestamp": "2026-11-30 08:57:30", "run_id": "unittest_fast_run", "stage": "PIPELINE", "status": "SUCCESS", "message": "Lab 03 pipeline COMPLETED in 17.5s | champion=Linear Regression"}
+{"timestamp": "2026-11-30 08:57:49", "run_id": "report_fix_20261127", "stage": "PIPELINE", "status": "START", "message": "Lab 03 pipeline starting | run_id=report_fix_20261127 | fast=False | run_cv=True"}
+{"timestamp": "2026-11-30 08:57:49", "run_id": "report_fix_20261127", "stage": "DATA_INGESTION", "status": "START", "message": "Loading and regularizing AEP_hourly.csv"}
+{"timestamp": "2026-11-30 08:57:51", "run_id": "report_fix_20261127", "stage": "DATA_INGESTION", "status": "SUCCESS", "message": "Completed in 1.68s | 121,296 hourly rows | 2004-10-01 01:00:00 -> 2018-08-03 00:00:00"}
+{"timestamp": "2026-11-30 08:57:51", "run_id": "report_fix_20261127", "stage": "FEATURE_ENGINEERING", "status": "START", "message": "Building causal lag/rolling/calendar features"}
+{"timestamp": "2026-11-30 08:57:51", "run_id": "report_fix_20261127", "stage": "FEATURE_ENGINEERING", "status": "SUCCESS", "message": "Completed in 0.26s | X=(121128, 22), y=(121128,), leakage check passed"}
+{"timestamp": "2026-11-30 08:57:51", "run_id": "report_fix_20261127", "stage": "DATA_SPLITTING", "status": "START", "message": "Chronological 70/15/15 split"}
+{"timestamp": "2026-11-30 08:57:51", "run_id": "report_fix_20261127", "stage": "DATA_SPLITTING", "status": "SUCCESS", "message": "Completed in 0.01s | train=84789, val=18169, test=18170"}
+{"timestamp": "2026-11-30 08:57:51", "run_id": "report_fix_20261127", "stage": "CROSS_VALIDATION", "status": "START", "message": "5-fold expanding-window CV on Train"}
+{"timestamp": "2026-11-30 08:59:03", "run_id": "report_fix_20261127", "stage": "CROSS_VALIDATION", "status": "SUCCESS", "message": "Completed in 72.30s | 5 folds x 5 models = 25 rows"}
+{"timestamp": "2026-11-30 08:59:03", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "START", "message": "Fitting candidates on Train, scoring on Validation"}
+{"timestamp": "2026-11-30 08:59:03", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "Naive Last-Value: validation RMSE=534.446 (fit=0.00s)"}
+{"timestamp": "2026-11-30 08:59:03", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "Linear Regression: validation RMSE=246.137 (fit=0.05s)"}
+{"timestamp": "2026-11-30 08:59:07", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "CART: validation RMSE=322.511 (fit=3.22s)"}
+{"timestamp": "2026-11-30 08:59:14", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "Random Forest: validation RMSE=493.904 (fit=7.25s)"}
+{"timestamp": "2026-11-30 08:59:15", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "INFO", "message": "XGBoost-style: validation RMSE=777.448 (fit=0.64s)"}
+{"timestamp": "2026-11-30 08:59:15", "run_id": "report_fix_20261127", "stage": "TRAINING", "status": "SUCCESS", "message": "Completed in 11.27s | champion=Linear Regression (validation RMSE=246.14)"}
+{"timestamp": "2026-11-30 08:59:15", "run_id": "report_fix_20261127", "stage": "EVALUATION", "status": "START", "message": "Refitting on Train+Validation, scoring held-out Test"}
+{"timestamp": "2026-11-30 08:59:26", "run_id": "report_fix_20261127", "stage": "EVALUATION", "status": "SUCCESS", "message": "Completed in 11.73s | champion Test RMSE=228.49"}
+{"timestamp": "2026-11-30 08:59:26", "run_id": "report_fix_20261127", "stage": "INFERENCE", "status": "START", "message": "Recursive multi-step forecast beyond the last observation"}
+{"timestamp": "2026-11-30 08:59:27", "run_id": "report_fix_20261127", "stage": "INFERENCE", "status": "SUCCESS", "message": "Completed in 0.33s | 24h forecast 2018-08-03 01:00:00 -> 2018-08-04 00:00:00"}
+{"timestamp": "2026-11-30 08:59:27", "run_id": "report_fix_20261127", "stage": "VISUALIZATION", "status": "START", "message": "Saving all evaluation figures"}
+{"timestamp": "2026-11-30 08:59:32", "run_id": "report_fix_20261127", "stage": "VISUALIZATION", "status": "SUCCESS", "message": "Completed in 4.97s | 10 figures written to C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\figures\\report_fix_20261127"}
+{"timestamp": "2026-11-30 08:59:32", "run_id": "report_fix_20261127", "stage": "MODEL_SUMMARY", "status": "START", "message": "Writing model_summary.{csv,json,md} and side metric files"}
+{"timestamp": "2026-11-30 08:59:32", "run_id": "report_fix_20261127", "stage": "MODEL_SUMMARY", "status": "SUCCESS", "message": "Completed in 0.06s | 5 models written to C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\model_summary\\lab03"}
+{"timestamp": "2026-11-30 08:59:32", "run_id": "report_fix_20261127", "stage": "REPORTING", "status": "START", "message": "Writing Lab03_Report.{md,html,pdf}"}
+{"timestamp": "2026-11-30 08:59:38", "run_id": "report_fix_20261127", "stage": "REPORTING", "status": "SUCCESS", "message": "Completed in 6.31s | report -> C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\Lab03_Report.pdf"}
+{"timestamp": "2026-11-30 08:59:38", "run_id": "report_fix_20261127", "stage": "PIPELINE", "status": "SUCCESS", "message": "Lab 03 pipeline COMPLETED in 108.9s | champion=Linear Regression"}

@@ -18,6 +18,7 @@ import json
 import pickle
 import shutil
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -272,21 +273,134 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
             for target in (summ_dir / "model_summary.json", summ_run_dir / "model_summary.json"):
                 with open(target, "w", encoding="utf-8") as fh:
                     json.dump(payload, fh, ensure_ascii=False, indent=2, default=str)
-            markdown_summary = model_summary_df[["model", "selected_champion", "cv_RMSE_mean", "validation_RMSE",
-                                                 "test_RMSE", "fit_seconds", "training_rows_used"]].rename(columns={
-                "model": "Mô hình",
-                "selected_champion": "Được chọn",
-                "cv_RMSE_mean": "RMSE CV trung bình",
-                "validation_RMSE": "RMSE xác thực",
-                "test_RMSE": "RMSE kiểm tra",
-                "fit_seconds": "Thời gian khớp (giây)",
-                "training_rows_used": "Số dòng huấn luyện",
-            })
-            markdown_summary["Mô hình"] = markdown_summary["Mô hình"].map(display_model_name)
-            markdown_summary["Được chọn"] = markdown_summary["Được chọn"].map({True: "Có", False: "Không"})
-            md_lines = [f"# Tóm tắt mô hình Lab 03 (lần chạy {run_id})", "",
-                        f"Mô hình được chọn theo RMSE xác thực thấp nhất: **{display_model_name(champion_name)}**", "",
-                        markdown_summary.round(3).to_markdown(index=False)]
+            model_names = {
+                "Naive Last-Value": "Naive Last-Value",
+                "Linear Regression": "Linear Regression",
+                "CART": "CART",
+                "Random Forest": "Random Forest",
+                "XGBoost-style": "XGBoost-style",
+            }
+            family_names = {
+                "Naive Last-Value": "Baseline",
+                "Linear Regression": "Linear",
+                "CART": "Decision Tree",
+                "Random Forest": "Ensemble",
+                "XGBoost-style": "Gradient Boosting",
+            }
+            comparison_rows = []
+            for index, name in enumerate(model_summary_df["model"], start=1):
+                row = model_summary_df.set_index("model").loc[name]
+                cv_mean = row["cv_RMSE_mean"]
+                cv_std = row["cv_RMSE_std"]
+                comparison_rows.append([
+                    str(index), model_names[name], family_names[name],
+                    "SUCCESS",
+                    f"{int(row['feature_count'])}",
+                    f"{float(cv_mean):,.3f} ± {float(cv_std):,.3f}" if np.isfinite(cv_mean) and np.isfinite(cv_std) else "N/A",
+                    f"{float(row['validation_RMSE']):,.3f}",
+                    f"{float(row['test_MAE']):,.3f}",
+                    f"{float(row['test_RMSE']):,.3f}",
+                    f"{float(row['test_MAPE (%)']):,.3f}",
+                    f"{float(row['test_R2']):,.4f}",
+                    str(int(row["training_rows_used"])),
+                    f"{float(row['fit_seconds']):,.4f}",
+                ])
+            comparison_headers = ["#", "Model", "Family", "Status", "Features", "CV RMSE Mean ± Std",
+                                  "Validation RMSE", "Test MAE", "Test RMSE", "Test MAPE (%)",
+                                  "Test R²", "Train/Train+Val Rows", "Fit Time (s)"]
+            comparison_md = "|" + "|".join(comparison_headers) + "|\n"
+            comparison_md += "|" + "|".join(["---"] * len(comparison_headers)) + "|\n"
+            for row in comparison_rows:
+                comparison_md += "| " + " | ".join(row) + " |\n"
+
+            cv_leader = min(model_summary_df["model"], key=lambda n: float(model_summary_df.set_index("model").loc[n, "cv_RMSE_mean"]))
+            validation_leader = champion_name
+            test_rmse_leader = min(model_summary_df["model"], key=lambda n: float(model_summary_df.set_index("model").loc[n, "test_RMSE"]))
+            test_mae_leader = min(model_summary_df["model"], key=lambda n: float(model_summary_df.set_index("model").loc[n, "test_MAE"]))
+            test_mape_leader = min(model_summary_df["model"], key=lambda n: float(model_summary_df.set_index("model").loc[n, "test_MAPE (%)"]))
+            test_r2_leader = max(model_summary_df["model"], key=lambda n: float(model_summary_df.set_index("model").loc[n, "test_R2"]))
+            summary_lookup = model_summary_df.set_index("model")
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+            md_lines = [
+                "# BÁO CÁO TỔNG HỢP MÔ HÌNH (MODEL SUMMARY) — UNIVARIATE AEP ELECTRIC LOAD FORECASTING",
+                "",
+                "## 1. Thông tin Phiên Thực nghiệm & Bộ dữ liệu (Provenance & Dataset Info)",
+                f"- **Run ID**: `{run_id}`",
+                f"- **Thời điểm xuất báo cáo**: `{timestamp}`",
+                "- **Dataset Key**: `lab03`",
+                "- **Tên bộ dữ liệu**: PJM AEP Hourly Load",
+                f"- **Tệp dữ liệu**: `data/raw/AEP_hourly.csv`",
+                f"- **Tổng số quan sát sau làm sạch**: {len(series):,} giờ",
+                f"- **Khoảng thời gian**: `{series.index.min()} to {series.index.max()}`",
+                "- **Tần suất**: `1h` (Hourly)",
+                f"- **Tập Huấn luyện (Train - 70%)**: {len(X_train):,} quan sát",
+                f"- **Tập Xác thực (Validation - 15%)**: {len(X_val):,} quan sát",
+                f"- **Tập Kiểm thử độc lập (Hold-out Test - 15%)**: {len(X_test):,} quan sát",
+                f"- **Tổng số mô hình ứng viên**: {len(model_summary_df)} (Thành công: {len(model_summary_df)}, Thất bại: 0)",
+                f"- **Champion**: **{display_model_name(champion_name)}**",
+                "",
+                "## 2. Bảng So sánh Tổng hợp các Mô hình Ứng viên (Model Comparison Table)",
+                "",
+                "> **Nguyên tắc đối chiếu**: Tất cả chỉ số ngoài mẫu MSE, RMSE, MAE, MAPE và R² được tính trên tập Hold-out Test cùng thang đo gốc MW. Mô hình champion được chọn bởi RMSE Validation thấp nhất trước khi chạm Test.",
+                "",
+                comparison_md.rstrip(),
+                "",
+                "### Diễn giải Đa Tiêu chí Tự động",
+                "",
+                "#### A. Mô hình Tốt nhất theo Từng Tiêu chí Độc lập",
+                f"- **Tiêu chí 1 — RMSE CV trung bình thấp nhất**: **{display_model_name(cv_leader)}** (`RMSE CV = {float(summary_lookup.loc[cv_leader, 'cv_RMSE_mean']):,.3f} MW`).",
+                f"- **Tiêu chí 2 — Champion theo RMSE Validation thấp nhất**: **{display_model_name(validation_leader)}** (`Validation RMSE = {float(summary_lookup.loc[validation_leader, 'validation_RMSE']):,.3f} MW`).",
+                f"- **Tiêu chí 3 — RMSE Hold-out Test thấp nhất**: **{display_model_name(test_rmse_leader)}** (`Test RMSE = {float(summary_lookup.loc[test_rmse_leader, 'test_RMSE']):,.3f} MW`).",
+                f"- **Tiêu chí 4 — MAE Hold-out Test thấp nhất**: **{display_model_name(test_mae_leader)}** (`Test MAE = {float(summary_lookup.loc[test_mae_leader, 'test_MAE']):,.3f} MW`).",
+                f"- **Tiêu chí 5 — MAPE Hold-out Test thấp nhất**: **{display_model_name(test_mape_leader)}** (`Test MAPE = {float(summary_lookup.loc[test_mape_leader, 'test_MAPE (%)']):,.3f}%`).",
+                f"- **Tiêu chí 6 — R² Hold-out Test cao nhất**: **{display_model_name(test_r2_leader)}** (`Test R² = {float(summary_lookup.loc[test_r2_leader, 'test_R2']):,.4f}`).",
+                "",
+                "#### B. Lưu ý Phương pháp luận",
+                "1. Không dùng Test để chọn mô hình hoặc tinh chỉnh siêu tham số.",
+                "2. Validation RMSE là tiêu chí duy nhất để chọn champion.",
+                "3. Sau khi chọn champion, tất cả mô hình được refit trên Train+Validation rồi đánh giá một lần trên Hold-out Test.",
+                "4. Bản XGBoost-style là cây tăng cường cài bằng NumPy, không phải thư viện XGBoost chính thức.",
+                "",
+                "## 3. Hồ sơ Thống kê Chi tiết Từng Mô hình (Individual Model Cards)",
+                "",
+            ]
+            for number, name in enumerate(model_summary_df["model"], start=1):
+                row = summary_lookup.loc[name]
+                md_lines += [
+                    f"### 3.{number}. {display_model_name(name)}",
+                    "```text",
+                    f"Model Summary — Lab 03 Univariate Time Series Forecasting",
+                    "=" * 78,
+                    f"Run ID: {run_id} | Status: SUCCESS | Regime: Hold-out Split (70/15/15)",
+                    f"Data: AEP_hourly.csv (PJM AEP Electric Load)",
+                    f"Date range: {series.index.min()} to {series.index.max()} (Freq: hourly)",
+                    f"Observations: {len(series):,} (Train: {len(X_train):,}, Validation: {len(X_val):,}, Test: {len(X_test):,})",
+                    f"Model Family: {family_names[name]}",
+                    f"Feature Count: {int(row['feature_count'])}",
+                    f"Selected Champion: {'True' if bool(row['selected_champion']) else 'False'}",
+                    f"Model Parameters: {row['model_parameters']}",
+                    "=" * 78,
+                    "CROSS-VALIDATION & HOLD-OUT TEST METRICS",
+                    "-" * 78,
+                    f"CV RMSE Mean: {float(row['cv_RMSE_mean']):,.3f} | CV RMSE Std: {float(row['cv_RMSE_std']):,.3f}",
+                    f"Validation MAE: {float(row['validation_MAE']):,.3f}",
+                    f"Validation MSE: {float(row['validation_MSE']):,.3f}",
+                    f"Validation RMSE: {float(row['validation_RMSE']):,.3f}",
+                    f"Validation MAPE: {float(row['validation_MAPE (%)']):,.3f}%",
+                    f"Validation R²: {float(row['validation_R2']):,.4f}",
+                    f"Test MAE: {float(row['test_MAE']):,.3f}",
+                    f"Test MSE: {float(row['test_MSE']):,.3f}",
+                    f"Test RMSE: {float(row['test_RMSE']):,.3f}",
+                    f"Test MAPE: {float(row['test_MAPE (%)']):,.3f}%",
+                    f"Test R²: {float(row['test_R2']):,.4f}",
+                    f"Fit Time: {float(row['fit_seconds']):,.4f}s",
+                    f"Training Rows Used: {int(row['training_rows_used'])}",
+                    f"Model File: {row['model_file']}",
+                    "=" * 78,
+                    "```",
+                    "",
+                ]
             for target in (summ_dir / "model_summary.md", summ_run_dir / "model_summary.md"):
                 Path(target).write_text("\n".join(md_lines) + "\n", encoding="utf-8")
             cv_detail.to_csv(summ_dir / "cv_fold_metrics.csv", index=False)

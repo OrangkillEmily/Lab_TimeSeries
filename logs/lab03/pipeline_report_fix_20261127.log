@@ -241,3 +241,57 @@
 [2026-11-30 08:35:39] [REPORTING] [START] Writing Lab03_Report.{md,html,pdf}
 [2026-11-30 08:35:45] [REPORTING] [SUCCESS] Completed in 6.00s | report -> C:\Users\Bin\Documents\Lab_TimeSeries\reports\lab03\Lab03_Report.pdf
 [2026-11-30 08:35:45] [PIPELINE] [SUCCESS] Lab 03 pipeline COMPLETED in 95.6s | champion=Linear Regression
+[2026-11-30 08:55:09] [PIPELINE] [START] Lab 03 pipeline starting | run_id=report_fix_20261127 | fast=False | run_cv=True
+[2026-11-30 08:55:09] [DATA_INGESTION] [START] Loading and regularizing AEP_hourly.csv
+[2026-11-30 08:55:11] [DATA_INGESTION] [SUCCESS] Completed in 1.41s | 121,296 hourly rows | 2004-10-01 01:00:00 -> 2018-08-03 00:00:00
+[2026-11-30 08:55:11] [FEATURE_ENGINEERING] [START] Building causal lag/rolling/calendar features
+[2026-11-30 08:55:11] [FEATURE_ENGINEERING] [SUCCESS] Completed in 0.24s | X=(121128, 22), y=(121128,), leakage check passed
+[2026-11-30 08:55:11] [DATA_SPLITTING] [START] Chronological 70/15/15 split
+[2026-11-30 08:55:11] [DATA_SPLITTING] [SUCCESS] Completed in 0.01s | train=84789, val=18169, test=18170
+[2026-11-30 08:55:11] [CROSS_VALIDATION] [START] 5-fold expanding-window CV on Train
+[2026-11-30 08:56:02] [CROSS_VALIDATION] [SUCCESS] Completed in 51.32s | 5 folds x 5 models = 25 rows
+[2026-11-30 08:56:02] [TRAINING] [START] Fitting candidates on Train, scoring on Validation
+[2026-11-30 08:56:02] [TRAINING] [INFO] Naive Last-Value: validation RMSE=534.446 (fit=0.00s)
+[2026-11-30 08:56:02] [TRAINING] [INFO] Linear Regression: validation RMSE=246.137 (fit=0.03s)
+[2026-11-30 08:56:05] [TRAINING] [INFO] CART: validation RMSE=322.511 (fit=3.07s)
+[2026-11-30 08:56:13] [TRAINING] [INFO] Random Forest: validation RMSE=493.904 (fit=7.16s)
+[2026-11-30 08:56:13] [TRAINING] [INFO] XGBoost-style: validation RMSE=777.448 (fit=0.75s)
+[2026-11-30 08:56:13] [TRAINING] [SUCCESS] Completed in 11.14s | champion=Linear Regression (validation RMSE=246.14)
+[2026-11-30 08:56:13] [EVALUATION] [START] Refitting on Train+Validation, scoring held-out Test
+[2026-11-30 08:56:29] [EVALUATION] [SUCCESS] Completed in 15.29s | champion Test RMSE=228.49
+[2026-11-30 08:56:29] [INFERENCE] [START] Recursive multi-step forecast beyond the last observation
+[2026-11-30 08:56:29] [INFERENCE] [SUCCESS] Completed in 0.35s | 24h forecast 2018-08-03 01:00:00 -> 2018-08-04 00:00:00
+[2026-11-30 08:56:29] [VISUALIZATION] [START] Saving all evaluation figures
+[2026-11-30 08:56:36] [VISUALIZATION] [SUCCESS] Completed in 6.62s | 10 figures written to C:\Users\Bin\Documents\Lab_TimeSeries\reports\lab03\figures\report_fix_20261127
+[2026-11-30 08:56:36] [MODEL_SUMMARY] [START] Writing model_summary.{csv,json,md} and side metric files
+[2026-11-30 08:56:36] [MODEL_SUMMARY] [SUCCESS] Completed in 0.13s | 5 models written to C:\Users\Bin\Documents\Lab_TimeSeries\reports\model_summary\lab03
+[2026-11-30 08:56:36] [REPORTING] [START] Writing Lab03_Report.{md,html,pdf}
+[2026-11-30 08:56:43] [REPORTING] [SUCCESS] Completed in 6.82s | report -> C:\Users\Bin\Documents\Lab_TimeSeries\reports\lab03\Lab03_Report.pdf
+[2026-11-30 08:56:43] [PIPELINE] [SUCCESS] Lab 03 pipeline COMPLETED in 93.4s | champion=Linear Regression
+[2026-11-30 08:57:49] [PIPELINE] [START] Lab 03 pipeline starting | run_id=report_fix_20261127 | fast=False | run_cv=True
+[2026-11-30 08:57:49] [DATA_INGESTION] [START] Loading and regularizing AEP_hourly.csv
+[2026-11-30 08:57:51] [DATA_INGESTION] [SUCCESS] Completed in 1.68s | 121,296 hourly rows | 2004-10-01 01:00:00 -> 2018-08-03 00:00:00
+[2026-11-30 08:57:51] [FEATURE_ENGINEERING] [START] Building causal lag/rolling/calendar features
+[2026-11-30 08:57:51] [FEATURE_ENGINEERING] [SUCCESS] Completed in 0.26s | X=(121128, 22), y=(121128,), leakage check passed
+[2026-11-30 08:57:51] [DATA_SPLITTING] [START] Chronological 70/15/15 split
+[2026-11-30 08:57:51] [DATA_SPLITTING] [SUCCESS] Completed in 0.01s | train=84789, val=18169, test=18170
+[2026-11-30 08:57:51] [CROSS_VALIDATION] [START] 5-fold expanding-window CV on Train
+[2026-11-30 08:59:03] [CROSS_VALIDATION] [SUCCESS] Completed in 72.30s | 5 folds x 5 models = 25 rows
+[2026-11-30 08:59:03] [TRAINING] [START] Fitting candidates on Train, scoring on Validation
+[2026-11-30 08:59:03] [TRAINING] [INFO] Naive Last-Value: validation RMSE=534.446 (fit=0.00s)
+[2026-11-30 08:59:03] [TRAINING] [INFO] Linear Regression: validation RMSE=246.137 (fit=0.05s)
+[2026-11-30 08:59:07] [TRAINING] [INFO] CART: validation RMSE=322.511 (fit=3.22s)
+[2026-11-30 08:59:14] [TRAINING] [INFO] Random Forest: validation RMSE=493.904 (fit=7.25s)
+[2026-11-30 08:59:15] [TRAINING] [INFO] XGBoost-style: validation RMSE=777.448 (fit=0.64s)
+[2026-11-30 08:59:15] [TRAINING] [SUCCESS] Completed in 11.27s | champion=Linear Regression (validation RMSE=246.14)
+[2026-11-30 08:59:15] [EVALUATION] [START] Refitting on Train+Validation, scoring held-out Test
+[2026-11-30 08:59:26] [EVALUATION] [SUCCESS] Completed in 11.73s | champion Test RMSE=228.49
+[2026-11-30 08:59:26] [INFERENCE] [START] Recursive multi-step forecast beyond the last observation
+[2026-11-30 08:59:27] [INFERENCE] [SUCCESS] Completed in 0.33s | 24h forecast 2018-08-03 01:00:00 -> 2018-08-04 00:00:00
+[2026-11-30 08:59:27] [VISUALIZATION] [START] Saving all evaluation figures
+[2026-11-30 08:59:32] [VISUALIZATION] [SUCCESS] Completed in 4.97s | 10 figures written to C:\Users\Bin\Documents\Lab_TimeSeries\reports\lab03\figures\report_fix_20261127
+[2026-11-30 08:59:32] [MODEL_SUMMARY] [START] Writing model_summary.{csv,json,md} and side metric files
+[2026-11-30 08:59:32] [MODEL_SUMMARY] [SUCCESS] Completed in 0.06s | 5 models written to C:\Users\Bin\Documents\Lab_TimeSeries\reports\model_summary\lab03
+[2026-11-30 08:59:32] [REPORTING] [START] Writing Lab03_Report.{md,html,pdf}
+[2026-11-30 08:59:38] [REPORTING] [SUCCESS] Completed in 6.31s | report -> C:\Users\Bin\Documents\Lab_TimeSeries\reports\lab03\Lab03_Report.pdf
+[2026-11-30 08:59:38] [PIPELINE] [SUCCESS] Lab 03 pipeline COMPLETED in 108.9s | champion=Linear Regression
