@@ -31,4 +31,4 @@ Nguồn dữ liệu mục tiêu là phụ tải điện AEP theo giờ. Tệp th
 
 - `src/lab03/data.py:load_hourly_series`
 - `pipeline.py`
-- `script/lab03/run_lab03.py`, `scripts/run_lab.py`
+- `script/lab03/run_lab03.py`, `script/run_lab.py`

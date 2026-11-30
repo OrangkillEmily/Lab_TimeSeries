@@ -375,24 +375,15 @@ def write_report_bundle(report: dict, output_dir: str | Path):
     Input: a report dictionary with dataset/split/model/CV/figure metadata.
     Output: absolute paths to Lab03_Report.md, Lab03_Report.html and Lab03_Report.pdf.
     """
-    output = Path(output_dir)
-    output.mkdir(parents=True, exist_ok=True)
-    md = _markdown(report)
-    md_path = output / "Lab03_Report.md"
-    html_path = output / "Lab03_Report.html"
-    pdf_path = output / "Lab03_Report.pdf"
-    md_path.write_text(md, encoding="utf-8")
-    renderer = mistune.create_markdown(plugins=["table", "strikethrough"])
-    body = renderer(md)
-    html_doc = """<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Báo cáo Lab 03</title><style>
-body{font-family:Arial,'DejaVu Sans',sans-serif;max-width:1120px;margin:32px auto;padding:0 28px;line-height:1.58;color:#20242a}
-h1,h2,h3{color:#18324f}table{border-collapse:collapse;width:100%;font-size:13px;margin:16px 0;display:block;overflow-x:auto}
-th,td{border:1px solid #c9d2dc;padding:7px 9px;text-align:left}th{background:#e8eef5}code{background:#f2f4f7;padding:2px 4px;border-radius:3px}
-li{margin:4px 0}img{max-width:100%;height:auto;border:1px solid #e3e7ec;border-radius:4px}
-blockquote{border-left:4px solid #8b9bad;padding:5px 14px;color:#4a5562;background:#f7f9fb}
-</style></head><body>""" + body + "</body></html>"
-    html_path.write_text(html_doc, encoding="utf-8")
-    _build_pdf(report, pdf_path)
-    return {"md": str(md_path), "html": str(html_path), "pdf": str(pdf_path)}
+    import importlib.util
+    import sys
+
+    root = Path(__file__).resolve().parents[3]
+    target = root / "script" / "lab03" / "render_report.py"
+    spec = importlib.util.spec_from_file_location("lab03_render_report", target)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Không thể nạp renderer Lab 03: {target}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["lab03_render_report"] = module
+    spec.loader.exec_module(module)
+    return module.render_bundle(report, Path(output_dir))

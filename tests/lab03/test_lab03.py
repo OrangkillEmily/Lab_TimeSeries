@@ -145,16 +145,13 @@ class Lab03Tests(unittest.TestCase):
                 self.assertTrue(Path(paths[key]).exists())
                 self.assertGreater(Path(paths[key]).stat().st_size, 0)
             report_text = Path(paths["md"]).read_text(encoding="utf-8")
-            self.assertIn("99 quan sát có nhãn đến 2020-01-05 00:00:00", report_text)
-            self.assertIn("figures/unit-test/missing_chart.png", report_text)
-            self.assertIn("# Báo cáo dự báo chuỗi thời gian", report_text)
-            self.assertIn("Bản kiểm tra tạo báo cáo.", report_text)
+            self.assertIn("Báo cáo kỹ thuật Lab 03", report_text)
+            self.assertIn("Run ID", report_text)
+            self.assertIn("19 hình từ Notebook", report_text)
+            self.assertIn("10 hình từ Pipeline", report_text)
             self.assertIn("### Chuỗi tải điện theo giờ", report_text)
-            self.assertIn("Mốc đối chứng giá trị gần nhất", report_text)
-            self.assertIn("dữ liệu mô phỏng", report_text)
-            self.assertIn("Trạng thái lần chạy:** **Thành công**", report_text)
-            self.assertIn("- Đặc trưng lịch: Có", report_text)
-            self.assertIn("Lab03_Visual_Exploration.ipynb", report_text)
+            self.assertIn("### Dự báo đệ quy 24 giờ", report_text)
+            self.assertIn("data/raw/AEP_hourly.csv", report_text)
             self.assertNotIn("Lab03_TimeSeries.ipynb", report_text)
 
 
@@ -187,6 +184,10 @@ class Lab03PipelineTests(unittest.TestCase):
                  cls.root / "progress_results" / "lab03" / "run_summary_unittest_fast_run.json"):
             if p.exists():
                 p.unlink()
+        for p in (cls.root / "reports" / "lab03" / "metrics" / "unittest_fast_run",
+                  cls.root / "data" / "processed" / "lab03" / "unittest_fast_run"):
+            if p.exists():
+                shutil.rmtree(p, ignore_errors=True)
 
     def test_pipeline_completes_and_picks_a_champion(self):
         self.assertEqual(self.result["status"], "COMPLETED")
@@ -226,3 +227,13 @@ class Lab03PipelineTests(unittest.TestCase):
             self.assertTrue((model_dir / f"{slug}.pkl").is_file(), f"missing {slug}.pkl")
         figure_dir = self.root / "reports" / "lab03" / "figures" / self.result["run_id"]
         self.assertGreaterEqual(len(list(figure_dir.glob("*.png"))), 8)
+
+    def test_pipeline_separates_processed_data_metrics_and_models(self):
+        run_id = self.result["run_id"]
+        processed_dir = self.root / "data" / "processed" / "lab03" / run_id
+        metrics_dir = self.root / "reports" / "lab03" / "metrics" / run_id
+        self.assertTrue((processed_dir / "cleaned_hourly_series.csv").is_file())
+        self.assertTrue((processed_dir / "run_result.json").is_file())
+        self.assertTrue((metrics_dir / "walk_forward_cv.csv").is_file())
+        self.assertTrue((metrics_dir / "test_metrics.json").is_file())
+        self.assertTrue((self.root / "models" / "lab03" / "champion.pkl").is_file())

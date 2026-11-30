@@ -12,9 +12,9 @@ Chạy từ thư mục gốc của kho mã:
 
 ```bash
 python -m pip install -r requirements.txt
-python scripts/run_lab.py --lab 03
-python scripts/run_lab.py --lab 03 --fast
-python scripts/run_lab.py --lab 03 --no-cv
+python script/run_lab.py --lab 03
+python script/run_lab.py --lab 03 --fast
+python script/run_lab.py --lab 03 --no-cv
 python script/lab03/run_lab03.py [--fast] [--no-cv] [--run-id my_run]
 ```
 

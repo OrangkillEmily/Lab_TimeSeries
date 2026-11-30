@@ -2,7 +2,7 @@
 
 ## Pipeline chạy bằng một lệnh
 
-- [x] `src/lab03/pipeline.py` điều phối toàn bộ quy trình; `script/lab03/run_lab03.py` và `scripts/run_lab.py --lab 03` gọi chung pipeline. Hỗ trợ `--fast`, `--no-cv` và `--run-id`.
+- [x] `src/lab03/pipeline.py` điều phối toàn bộ quy trình; `script/lab03/run_lab03.py` và `script/run_lab.py --lab 03` gọi chung pipeline. Hỗ trợ `--fast`, `--no-cv` và `--run-id`.
 - [x] Cấu hình `lab03` có dữ liệu, đặc trưng, dự báo, mô hình và các ghi đè dùng cho chạy nhanh; `src/lab03/utils.py` cung cấp các hàm cấu hình/đường dẫn/thư mục.
 - [x] `src/lab03/logging_utils.py` ghi nhật ký có dấu thời gian và cập nhật trạng thái tiến trình sau từng giai đoạn.
 - [x] Pipeline chạy trên `AEP_hourly.csv`, thực hiện chia dữ liệu theo thời gian, chọn mô hình trên tập Xác thực, đánh giá trên tập Kiểm tra và tạo dự báo tương lai.
@@ -25,7 +25,7 @@
 
 ## Xác minh
 
-- Chạy `python script/lab03/run_lab03.py` hoặc `python scripts/run_lab.py --lab 03` để thực hiện pipeline đầy đủ.
+- Chạy `python script/lab03/run_lab03.py` hoặc `python script/run_lab.py --lab 03` để thực hiện pipeline đầy đủ.
 - Chạy `python script/lab03/run_lab03.py --fast` để kiểm tra nhanh.
 - Chạy `python -m unittest tests.lab03.test_lab03` để kiểm tra các thành phần Lab 03.
 - Chạy notebook bằng **Run All** trong Jupyter để kiểm tra toàn bộ ô và biểu đồ.

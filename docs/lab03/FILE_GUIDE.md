@@ -4,7 +4,7 @@
 |---|---|
 | `config.yaml` | Cấu hình riêng cho Lab 03: dữ liệu, cách chia, kiểm định chéo và siêu tham số mô hình |
 | `src/lab03/pipeline.py` | Điều phối toàn bộ quy trình từ đầu đến cuối |
-| `scripts/run_lab.py` | Lệnh chạy chung theo Lab |
+| `script/run_lab.py` | Lệnh chạy chung theo Lab |
 | `script/lab03/run_lab03.py` | Trình khởi chạy pipeline Lab 03 |
 | `src/lab03/data.py` | Đọc, làm sạch dữ liệu và chia theo thời gian |
 | `src/lab03/features.py` | Tạo đặc trưng độ trễ, cửa sổ trượt, lịch và suy luận đệ quy |

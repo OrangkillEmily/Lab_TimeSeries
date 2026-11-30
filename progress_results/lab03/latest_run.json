@@ -1,11 +1,11 @@
 {
   "run_id": "report_fix_20261127",
-  "started_at": "2026-11-27 04:59:23",
-  "updated_at": "2026-11-27 05:01:12",
+  "started_at": "2026-11-30 08:34:09",
+  "updated_at": "2026-11-30 08:35:45",
   "status": "COMPLETED",
   "stages": {
     "data_ingestion": {
-      "updated_at": "2026-11-27 04:59:25",
+      "updated_at": "2026-11-30 08:34:11",
       "data": {
         "dataset_name": "AEP_hourly.csv",
         "dataset_type": "real_source",
@@ -22,7 +22,7 @@
       }
     },
     "feature_engineering": {
-      "updated_at": "2026-11-27 04:59:25",
+      "updated_at": "2026-11-30 08:34:12",
       "data": {
         "feature_count": 22,
         "rows": 121128,
@@ -45,7 +45,7 @@
       }
     },
     "data_splitting": {
-      "updated_at": "2026-11-27 04:59:25",
+      "updated_at": "2026-11-30 08:34:12",
       "data": {
         "train": {
           "rows": 84789,
@@ -68,14 +68,14 @@
       }
     },
     "cross_validation": {
-      "updated_at": "2026-11-27 05:00:32",
+      "updated_at": "2026-11-30 08:35:11",
       "data": {
         "n_splits": 5,
         "rows": 25
       }
     },
     "model_selection": {
-      "updated_at": "2026-11-27 05:00:47",
+      "updated_at": "2026-11-30 08:35:22",
       "data": {
         "champion": "Linear Regression",
         "validation_rmse": {
@@ -88,7 +88,7 @@
       }
     },
     "evaluation": {
-      "updated_at": "2026-11-27 05:01:01",
+      "updated_at": "2026-11-30 08:35:33",
       "data": {
         "champion_test_rmse": 228.49416747981442,
         "test_rmse": {
@@ -101,26 +101,26 @@
       }
     },
     "inference": {
-      "updated_at": "2026-11-27 05:01:01",
+      "updated_at": "2026-11-30 08:35:34",
       "data": {
         "forecast_start": "2018-08-03 01:00:00",
         "forecast_end": "2018-08-04 00:00:00"
       }
     },
     "visualization": {
-      "updated_at": "2026-11-27 05:01:08",
+      "updated_at": "2026-11-30 08:35:38",
       "data": {
         "n_figures": 10
       }
     },
     "model_summary": {
-      "updated_at": "2026-11-27 05:01:08",
+      "updated_at": "2026-11-30 08:35:39",
       "data": {
         "champion": "Linear Regression"
       }
     },
     "reporting": {
-      "updated_at": "2026-11-27 05:01:12",
+      "updated_at": "2026-11-30 08:35:45",
       "data": {
         "md": "C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\Lab03_Report.md",
         "html": "C:\\Users\\Bin\\Documents\\Lab_TimeSeries\\reports\\lab03\\Lab03_Report.html",
