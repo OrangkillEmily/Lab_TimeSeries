@@ -136,7 +136,7 @@ class Lab03Tests(unittest.TestCase):
             "forecast_horizon": 24, "forecast_training_rows": 99,
             "forecast_training_end": "2020-01-05 00:00:00",
             "figures": {"series": "missing_chart.png"},
-            "figure_relative_paths": {"series": "notebook_runs/unit-test/figures/missing_chart.png"},
+            "figure_relative_paths": {"series": "figures/unit-test/missing_chart.png"},
             "legacy_snapshot": [],
         }
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -146,7 +146,7 @@ class Lab03Tests(unittest.TestCase):
                 self.assertGreater(Path(paths[key]).stat().st_size, 0)
             report_text = Path(paths["md"]).read_text(encoding="utf-8")
             self.assertIn("99 quan sát có nhãn đến 2020-01-05 00:00:00", report_text)
-            self.assertIn("notebook_runs/unit-test/figures/missing_chart.png", report_text)
+            self.assertIn("figures/unit-test/missing_chart.png", report_text)
             self.assertIn("# Báo cáo dự báo chuỗi thời gian", report_text)
             self.assertIn("Bản kiểm tra tạo báo cáo.", report_text)
             self.assertIn("### Chuỗi tải điện theo giờ", report_text)
@@ -221,8 +221,8 @@ class Lab03PipelineTests(unittest.TestCase):
         self.assertEqual(int(df["selected_champion"].sum()), 1)
 
     def test_pipeline_saves_all_five_models_and_figures(self):
-        model_dir = Path(self.result["run_dir"]) / "models"
+        model_dir = self.root / "models" / "lab03"
         for slug in ("naive_last_value", "linear_regression", "cart", "random_forest", "xgboost_style", "champion"):
             self.assertTrue((model_dir / f"{slug}.pkl").is_file(), f"missing {slug}.pkl")
-        figure_dir = Path(self.result["run_dir"]) / "figures"
+        figure_dir = self.root / "reports" / "lab03" / "figures" / self.result["run_id"]
         self.assertGreaterEqual(len(list(figure_dir.glob("*.png"))), 8)

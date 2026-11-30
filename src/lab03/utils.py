@@ -78,7 +78,7 @@ def ensure_directories(cfg: Dict[str, Any]) -> Dict[str, Path]:
     Input: the ``lab03`` config dict. Output: a mapping ``{key: Path}`` of the
     directories that were created (idempotent; safe to call every run).
     """
-    keys = ["data_processed_dir", "models_dir", "reports_dir", "figures_dir", "model_summary_dir",
+    keys = ["data_processed_dir", "models_dir", "reports_dir", "figures_dir", "metrics_dir", "model_summary_dir",
             "logs_dir", "progress_dir", "docs_dir", "notebooks_dir", "scripts_dir"]
     out: Dict[str, Path] = {}
     for key in keys:

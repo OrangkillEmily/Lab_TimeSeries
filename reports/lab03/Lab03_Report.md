@@ -1,6 +1,6 @@
 # Báo cáo dự báo chuỗi thời gian — Lab 03
 
-**Mã lần chạy:** `report_fix_20261127`  
+**Mã lần chạy:** `unittest_fast_run`  
 **Bộ dữ liệu:** `AEP_hourly.csv` (**dữ liệu thật**)  
 **Mô hình được chọn:** **Hồi quy tuyến tính** (theo RMSE trên tập xác thực)  
 **Trạng thái lần chạy:** **Hoàn tất**
@@ -9,14 +9,14 @@
 
 ## 1. Tóm tắt kết quả
 
-Lab 03 huấn luyện 5 mô hình tự cài đặt trên dữ liệu AEP_hourly thật. Mô hình được chọn theo RMSE xác thực thấp nhất là **Hồi quy tuyến tính** (RMSE xác thực=246.14, RMSE kiểm tra=228.49).
+Lab 03 huấn luyện 5 mô hình tự cài đặt trên dữ liệu AEP_hourly thật. Mô hình được chọn theo RMSE xác thực thấp nhất là **Hồi quy tuyến tính** (RMSE xác thực=200.16, RMSE kiểm tra=180.19).
 
 ## 2. Dữ liệu và chất lượng dữ liệu
 
 - Đường dẫn nguồn: `C:\Users\Bin\Documents\Lab_TimeSeries\data\raw\AEP_hourly.csv`
 - Loại dữ liệu: **dữ liệu thật**
-- Số quan sát sau làm sạch: **121,296**
-- Khoảng thời gian: **2004-10-01 01:00:00** đến **2018-08-03 00:00:00**
+- Số quan sát sau làm sạch: **3,500**
+- Khoảng thời gian: **2018-03-10 05:00:00** đến **2018-08-03 00:00:00**
 - Tần suất: **h**
 - Số mốc thời gian trùng đã loại: **4**
 - Số khoảng thời gian thiếu đã bổ sung: **27**
@@ -27,9 +27,9 @@ Lab 03 huấn luyện 5 mô hình tự cài đặt trên dữ liệu AEP_hourly 
 Các dòng đặc trưng được sắp theo mốc thời gian. Tập huấn luyện, tập xác thực và tập kiểm tra là các đoạn thời gian liên tiếp, không xáo trộn.
 | Tập dữ liệu | Số dòng | Bắt đầu | Kết thúc | Tỷ lệ mục tiêu |
 |---|---|---|---|---|
-| Huấn luyện | 84,789 | 2004-10-08 01:00:00 | 2014-06-10 21:00:00 | 70% |
-| Xác thực | 18,169 | 2014-06-10 22:00:00 | 2016-07-06 22:00:00 | 15% |
-| Kiểm tra | 18,170 | 2016-07-06 23:00:00 | 2018-08-03 00:00:00 | 15% |
+| Huấn luyện | 2,332 | 2018-03-17 05:00:00 | 2018-06-22 08:00:00 | 70% |
+| Xác thực | 499 | 2018-06-22 09:00:00 | 2018-07-13 03:00:00 | 15% |
+| Kiểm tra | 501 | 2018-07-13 04:00:00 | 2018-08-03 00:00:00 | 15% |
 
 ### Tạo đặc trưng
 
@@ -44,21 +44,21 @@ Kiểm định chéo cửa sổ mở rộng sử dụng **5 lượt chia** chỉ
 
 | Mô hình | RMSE trung bình | Độ lệch chuẩn RMSE | MAE trung bình | R² trung bình |
 |---|---|---|---|---|
-| Cây hồi quy CART | 337.364 | 19.742 | 254.786 | 0.983 |
-| Hồi quy tuyến tính | 277.589 | 29.939 | 199.313 | 0.988 |
-| Giá trị gần nhất | 575.926 | 33.729 | 441.614 | 0.950 |
-| Rừng ngẫu nhiên | 498.419 | 36.476 | 379.359 | 0.963 |
-| Mô hình tăng cường kiểu XGBoost | 775.685 | 66.806 | 585.731 | 0.909 |
+| Cây hồi quy CART | 625.940 | 164.138 | 480.595 | 0.895 |
+| Hồi quy tuyến tính | 248.766 | 33.739 | 185.805 | 0.978 |
+| Giá trị gần nhất | 523.966 | 91.764 | 416.358 | 0.924 |
+| Rừng ngẫu nhiên | 1,073.701 | 229.897 | 826.095 | 0.688 |
+| Mô hình tăng cường kiểu XGBoost | 1,941.013 | 576.444 | 1,565.563 | 0.011 |
 
 ## 5. So sánh mô hình
 
 | Mô hình | RMSE CV trung bình | RMSE xác thực | MAE kiểm tra | RMSE kiểm tra | MAPE kiểm tra (%) | R² kiểm tra | Thời gian khớp (giây) |
 |---|---|---|---|---|---|---|---|
-| Giá trị gần nhất | 575.926 | 534.446 | 417.325 | 534.753 | 2.853 | 0.954 | 0.00 |
-| Hồi quy tuyến tính | 277.589 | 246.137 | 171.907 | 228.494 | 1.170 | 0.992 | 0.05 |
-| Cây hồi quy CART | 337.364 | 322.511 | 244.089 | 316.215 | 1.656 | 0.984 | 4.91 |
-| Rừng ngẫu nhiên | 498.419 | 493.904 | 365.590 | 460.137 | 2.532 | 0.966 | 8.04 |
-| Mô hình tăng cường kiểu XGBoost | 775.685 | 777.448 | 576.028 | 726.126 | 4.152 | 0.915 | 0.65 |
+| Giá trị gần nhất | 523.966 | 695.753 | 536.459 | 628.491 | 3.524 | 0.940 | 0.00 |
+| Hồi quy tuyến tính | 248.766 | 200.159 | 139.715 | 180.194 | 0.910 | 0.995 | 0.00 |
+| Cây hồi quy CART | 625.940 | 705.981 | 458.445 | 562.358 | 2.981 | 0.952 | 0.22 |
+| Rừng ngẫu nhiên | 1,073.701 | 1,082.436 | 820.168 | 1,008.825 | 5.505 | 0.845 | 0.05 |
+| Mô hình tăng cường kiểu XGBoost | 1,941.013 | 2,961.252 | 1,951.964 | 2,341.738 | 12.132 | 0.163 | 0.02 |
 
 ### Quy trình chọn mô hình
 
@@ -69,7 +69,7 @@ Kiểm định chéo cửa sổ mở rộng sử dụng **5 lượt chia** chỉ
 
 ## 6. Giai đoạn suy luận
 
-Sau khi đánh giá tập kiểm tra, mô hình tốt nhất theo tập xác thực được khớp lại trên 121,128 quan sát có nhãn đến 2018-08-03 00:00:00, rồi dùng để **dự báo đệ quy 24 giờ**. Mỗi giá trị dự báo được nối vào lịch sử để tạo độ trễ/cửa sổ trượt cho bước tiếp theo. Không sử dụng giá trị thực tương lai. Đây là mô hình riêng với mô hình khớp trên tập huấn luyện + tập xác thực để chấm điểm tập kiểm tra.
+Sau khi đánh giá tập kiểm tra, mô hình tốt nhất theo tập xác thực được khớp lại trên 3,332 quan sát có nhãn đến 2018-08-03 00:00:00, rồi dùng để **dự báo đệ quy 24 giờ**. Mỗi giá trị dự báo được nối vào lịch sử để tạo độ trễ/cửa sổ trượt cho bước tiếp theo. Không sử dụng giá trị thực tương lai. Đây là mô hình riêng với mô hình khớp trên tập huấn luyện + tập xác thực để chấm điểm tập kiểm tra.
 
 ## 7. Kết quả thí nghiệm notebook lưu trữ (thí nghiệm riêng)
 
@@ -81,43 +81,43 @@ Kết quả lưu trữ được ghi riêng tại `reports/lab03/legacy/`.
 
 ### Chuỗi tải điện theo giờ
 
-![Chuỗi tải điện theo giờ](notebook_runs/report_fix_20261127/figures/01_hourly_series.png)
+![Chuỗi tải điện theo giờ](figures/unittest_fast_run/01_hourly_series.png)
 
 ### Chia dữ liệu theo thời gian
 
-![Chia dữ liệu theo thời gian](notebook_runs/report_fix_20261127/figures/02_temporal_split.png)
+![Chia dữ liệu theo thời gian](figures/unittest_fast_run/02_temporal_split.png)
 
 ### Dự báo cuốn chiếu trên tập kiểm tra
 
-![Dự báo cuốn chiếu trên tập kiểm tra](notebook_runs/report_fix_20261127/figures/03_test_forecast.png)
+![Dự báo cuốn chiếu trên tập kiểm tra](figures/unittest_fast_run/03_test_forecast.png)
 
 ### Chẩn đoán phần dư
 
-![Chẩn đoán phần dư](notebook_runs/report_fix_20261127/figures/04_residual_diagnostics.png)
+![Chẩn đoán phần dư](figures/unittest_fast_run/04_residual_diagnostics.png)
 
 ### So sánh mô hình
 
-![So sánh mô hình](notebook_runs/report_fix_20261127/figures/05_test_model_comparison.png)
+![So sánh mô hình](figures/unittest_fast_run/05_test_model_comparison.png)
 
 ### Kiểm định chéo cuốn chiếu
 
-![Kiểm định chéo cuốn chiếu](notebook_runs/report_fix_20261127/figures/06_walk_forward_cv.png)
+![Kiểm định chéo cuốn chiếu](figures/unittest_fast_run/06_walk_forward_cv.png)
 
 ### Mức quan trọng của đặc trưng
 
-![Mức quan trọng của đặc trưng](notebook_runs/report_fix_20261127/figures/07_feature_importance.png)
+![Mức quan trọng của đặc trưng](figures/unittest_fast_run/07_feature_importance.png)
 
 ### Dự báo tương lai đệ quy
 
-![Dự báo tương lai đệ quy](notebook_runs/report_fix_20261127/figures/08_recursive_future_forecast.png)
+![Dự báo tương lai đệ quy](figures/unittest_fast_run/08_recursive_future_forecast.png)
 
 ### Giá trị thực tế và dự báo
 
-![Giá trị thực tế và dự báo](notebook_runs/report_fix_20261127/figures/09_actual_vs_prediction_residuals.png)
+![Giá trị thực tế và dự báo](figures/unittest_fast_run/09_actual_vs_prediction_residuals.png)
 
 ### MAE theo thứ trong tuần và giờ
 
-![MAE theo thứ trong tuần và giờ](notebook_runs/report_fix_20261127/figures/10_test_mae_weekday_hour.png)
+![MAE theo thứ trong tuần và giờ](figures/unittest_fast_run/10_test_mae_weekday_hour.png)
 
 ## 9. Các chỉ số đánh giá
 

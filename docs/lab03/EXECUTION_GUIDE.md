@@ -35,7 +35,7 @@ Mở `notebooks/lab03/Lab03_Visual_Exploration.ipynb`, chọn kernel Python phù
 Notebook tạo 19 biểu đồ gồm khám phá dữ liệu, chia tập, tương quan đặc trưng, kiểm định chéo, so sánh mô hình, chẩn đoán phần dư, ảnh hưởng đặc trưng và dự báo 24 giờ. Biểu đồ được lưu trong:
 
 ```text
-reports/lab03/notebook_runs/notebook_visual_exploration/
+reports/lab03/figures/notebook_visual_exploration/
 ```
 
 ## Kết quả pipeline
@@ -43,7 +43,7 @@ reports/lab03/notebook_runs/notebook_visual_exploration/
 Mỗi lần chạy pipeline tạo thư mục riêng:
 
 ```text
-reports/lab03/notebook_runs/<run_id>/
+reports/lab03/runs/<run_id>/
 ```
 
 Thư mục gồm dữ liệu đã làm sạch, chỉ số CV/Xác thực/Kiểm tra, dự báo, tóm tắt lần chạy, biểu đồ và mô hình đã khớp. Báo cáo mới nhất được ghi tại `reports/lab03/` dưới dạng `Lab03_Report.md`, `Lab03_Report.html` và `Lab03_Report.pdf`; biểu đồ trong báo cáo dẫn đến đúng thư mục lần chạy. Tóm tắt mô hình được ghi tại `reports/model_summary/lab03/`.

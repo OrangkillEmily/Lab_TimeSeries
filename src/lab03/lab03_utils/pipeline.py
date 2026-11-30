@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import pickle
+import shutil
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -91,10 +92,11 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
     run_id = run_id or time.strftime("%Y%m%d_%H%M%S")
     logger = RunLogger(dirs["logs_dir"], run_id)
     progress = ProgressTracker(dirs["progress_dir"], run_id)
-    run_dir = get_path("figures_dir", cfg) / run_id  # reports/lab03/notebook_runs/<run_id>
-    figure_dir = run_dir / "figures"
-    model_dir = run_dir / "models"
-    for d in (run_dir, figure_dir, model_dir):
+    run_dir = get_path("reports_dir", cfg) / "runs" / run_id
+    figure_dir = get_path("figures_dir", cfg) / run_id
+    model_dir = get_path("models_dir", cfg)
+    metrics_dir = get_path("metrics_dir", cfg)
+    for d in (run_dir, figure_dir, model_dir, metrics_dir):
         d.mkdir(parents=True, exist_ok=True)
     logger.log("PIPELINE", "START", f"Lab 03 pipeline starting | run_id={run_id} | fast={fast} | run_cv={run_cv}")
     t_start = time.perf_counter()
@@ -111,7 +113,7 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                 ingestion_meta["observations_after_cleaning"] = int(len(series))
                 ingestion_meta["start"], ingestion_meta["end"] = str(series.index.min()), str(series.index.max())
             assert series.index.is_monotonic_increasing and series.index.is_unique and series.notna().all()
-            series.rename(data_cfg["target_col"]).to_csv(run_dir / "cleaned_hourly_series.csv", header=True)
+            series.rename(data_cfg["target_col"]).to_csv(metrics_dir / "cleaned_hourly_series.csv", header=True)
             ctx["summary"] = f"{len(series):,} hourly rows | {ingestion_meta['start']} -> {ingestion_meta['end']}"
             progress.update("data_ingestion", ingestion_meta)
 
@@ -147,7 +149,7 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
             with logger.stage("CROSS_VALIDATION", "5-fold expanding-window CV on Train") as ctx:
                 n_splits = cfg["preprocessing"]["cross_validation"]["n_splits"]
                 cv_detail, cv_aggregate = evaluate_walk_forward(X_train, y_train, factories, n_splits=n_splits)
-                cv_detail.to_csv(run_dir / "walk_forward_cv.csv", index=False)
+                cv_detail.to_csv(metrics_dir / "walk_forward_cv.csv", index=False)
                 ctx["summary"] = f"{n_splits} folds x {len(factories)} models = {len(cv_detail)} rows"
                 progress.update("cross_validation", {"n_splits": n_splits, "rows": int(len(cv_detail))})
         else:
@@ -196,7 +198,7 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                     pickle.dump(model, fh)
             test_summary = pd.DataFrame(test_rows).set_index("model")
             test_summary.insert(0, "validation_RMSE", validation_summary["RMSE"])
-            pd.DataFrame({"actual": y_test, **test_predictions}).to_csv(run_dir / "test_predictions.csv")
+            pd.DataFrame({"actual": y_test, **test_predictions}).to_csv(metrics_dir / "test_predictions.csv")
             ctx["summary"] = f"champion Test RMSE={test_summary.loc[champion_name, 'RMSE']:.2f}"
             progress.update("evaluation", {"champion_test_rmse": float(test_summary.loc[champion_name, "RMSE"]),
                                            "test_rmse": {k: float(v) for k, v in test_summary["RMSE"].items()}})
@@ -210,7 +212,7 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                                           lags=tuple(f_cfg["lags"]), rolling_windows=tuple(f_cfg["rolling_windows"]),
                                           include_calendar=f_cfg["include_calendar"])
             assert len(forecast) == horizon and forecast.index.min() > series.index.max()
-            forecast.to_csv(run_dir / "future_24h_forecast.csv", header=True)
+            forecast.to_csv(metrics_dir / "future_24h_forecast.csv", header=True)
             with (model_dir / "champion_future_forecast.pkl").open("wb") as fh:
                 pickle.dump(forecast_model, fh)
             with (model_dir / "champion.pkl").open("wb") as fh:
@@ -223,6 +225,9 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
             figure_paths = save_all_figures(series, X_train, X_val, X_test, y_test, test_predictions,
                                             test_summary.reset_index().rename(columns={"RMSE": "test_RMSE"}),
                                             cv_detail, champion_name, final_models[champion_name], forecast, figure_dir)
+            figures_root = get_path("figures_dir", cfg)
+            for figure_path in figure_paths.values():
+                shutil.copy2(figure_path, figures_root / Path(figure_path).name)
             ctx["summary"] = f"{len(figure_paths)} figures written to {figure_dir}"
             progress.update("visualization", {"n_figures": len(figure_paths)})
 
@@ -250,23 +255,28 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                 summary_rows.append(row)
             model_summary_df = pd.DataFrame(summary_rows)
             summ_dir = dirs["model_summary_dir"]
+            summ_run_dir = summ_dir / "runs" / run_id
+            summ_run_dir.mkdir(parents=True, exist_ok=True)
             model_summary_df.to_csv(summ_dir / "model_summary.csv", index=False)
-            model_summary_df.to_csv(run_dir / "model_summary.csv", index=False)
+            model_summary_df.to_csv(summ_run_dir / "model_summary.csv", index=False)
             payload = {"run_id": run_id, "champion_selected_by": "minimum validation_RMSE", "champion": champion_name,
                        "models": model_summary_df.to_dict(orient="records")}
-            for target in (summ_dir / "model_summary.json", run_dir / "model_summary.json"):
+            for target in (summ_dir / "model_summary.json", summ_run_dir / "model_summary.json"):
                 with open(target, "w", encoding="utf-8") as fh:
                     json.dump(payload, fh, ensure_ascii=False, indent=2, default=str)
             md_lines = [f"# Lab 03 Model Summary (run {run_id})", "", f"Champion (min Validation RMSE): **{champion_name}**", "",
                        model_summary_df[["model", "selected_champion", "cv_RMSE_mean", "validation_RMSE", "test_RMSE",
                                          "fit_seconds", "training_rows_used"]].round(3).to_markdown(index=False)]
-            for target in (summ_dir / "model_summary.md", run_dir / "model_summary.md"):
+            for target in (summ_dir / "model_summary.md", summ_run_dir / "model_summary.md"):
                 Path(target).write_text("\n".join(md_lines) + "\n", encoding="utf-8")
             cv_detail.to_csv(summ_dir / "cv_fold_metrics.csv", index=False)
+            cv_detail.to_csv(metrics_dir / "cv_fold_metrics.csv", index=False)
             val_payload = {"run_id": run_id, "selection_metric": "RMSE",
                            "models": [{"model": n, **{k: float(v) for k, v in validation_summary.loc[n].items()}}
                                       for n in validation_summary.index]}
             with open(summ_dir / "validation_metrics.json", "w", encoding="utf-8") as fh:
+                json.dump(val_payload, fh, ensure_ascii=False, indent=2, default=str)
+            with open(metrics_dir / "validation_metrics.json", "w", encoding="utf-8") as fh:
                 json.dump(val_payload, fh, ensure_ascii=False, indent=2, default=str)
             test_payload = {"run_id": run_id, "champion_selected_by_validation": champion_name,
                             "models": [{"model": n, "validation_RMSE": float(validation_summary.loc[n, "RMSE"]),
@@ -274,8 +284,10 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                                        for n in test_summary.index]}
             with open(summ_dir / "test_metrics.json", "w", encoding="utf-8") as fh:
                 json.dump(test_payload, fh, ensure_ascii=False, indent=2, default=str)
-            validation_summary.to_csv(run_dir / "validation_metrics.csv")
-            test_summary.to_csv(run_dir / "test_metrics.csv")
+            with open(metrics_dir / "test_metrics.json", "w", encoding="utf-8") as fh:
+                json.dump(test_payload, fh, ensure_ascii=False, indent=2, default=str)
+            validation_summary.to_csv(metrics_dir / "validation_metrics.csv")
+            test_summary.to_csv(metrics_dir / "test_metrics.csv")
             ctx["summary"] = f"{len(model_summary_df)} models written to {summ_dir}"
             progress.update("model_summary", {"champion": champion_name})
 

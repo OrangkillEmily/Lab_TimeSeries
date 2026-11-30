@@ -14,7 +14,7 @@
 - [x] Notebook đọc dữ liệu thật từ `data/raw/AEP_hourly.csv`; không tự chuyển sang dữ liệu tổng hợp nếu thiếu tệp.
 - [x] Thực hiện chia 70/15/15 theo thời gian, kiểm định chéo năm fold trong tập Huấn luyện, chọn mô hình bằng tập Xác thực và đánh giá trên tập Kiểm tra.
 - [x] Đặc trưng độ trễ/cửa sổ trượt chỉ dùng dữ liệu quá khứ; kết quả kiểm tra cuốn chiếu được tách khỏi dự báo tương lai đệ quy 24 giờ.
-- [x] Tạo 19 biểu đồ, lưu dưới `reports/lab03/notebook_runs/notebook_visual_exploration/`.
+- [x] Tạo 19 biểu đồ, lưu dưới `reports/lab03/figures/notebook_visual_exploration/`.
 
 ## Báo cáo và sản phẩm đầu ra
 

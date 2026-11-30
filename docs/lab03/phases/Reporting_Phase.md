@@ -8,7 +8,7 @@ Tạo bộ kết quả có thể kiểm toán và nộp: log, report ba định 
 
 **Đầu vào:** kiểm toán dữ liệu, metadata chia tập, cấu hình đặc trưng, chi tiết CV, chỉ số Xác thực/Kiểm tra, tham số mô hình, dự báo, biểu đồ và nhật ký lần chạy.
 
-**Đầu ra:** `reports/lab03/Lab03_Report.md`, `.html`, `.pdf`; `reports/model_summary/lab03/` gồm CSV/JSON/Markdown và chỉ số từng fold CV; `images/lab03/*.png`; `logs/lab03/<run_id>.log`; `data/processed/lab03/run_result.json`.
+**Đầu ra:** `reports/lab03/Lab03_Report.md`, `.html`, `.pdf`; `reports/lab03/figures/` gồm các PNG; `reports/lab03/metrics/` gồm CSV/JSON chỉ số; `reports/model_summary/lab03/` gồm CSV/JSON/Markdown; `models/lab03/*.pkl`; `logs/lab03/<run_id>.log`; `data/processed/lab03/run_result.json`.
 
 ## Cách thực hiện
 
