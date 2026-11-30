@@ -34,7 +34,7 @@ from src.lab03.lab03_models import (
 )
 from src.lab03.lab03_utils.report import display_model_name, write_report_bundle
 from src.lab03.logging_utils import ProgressTracker, RunLogger
-from src.lab03.metrics import regression_metrics
+from src.lab03.metrics import regression_metrics, residual_diagnostics
 from src.lab03.plotting import save_all_figures
 from src.lab03.utils import PROJECT_ROOT, ensure_directories, get_path, load_config, set_global_seed
 
@@ -43,6 +43,23 @@ MODEL_SLUGS = {
     "CART": "cart", "Random Forest": "random_forest", "XGBoost-style": "xgboost_style",
 }
 METRIC_ORDER = ["MAE", "MSE", "RMSE", "MAPE (%)", "sMAPE (%)", "R2"]
+
+
+def _coefficient_or_importance(model, feature_names):
+    values = getattr(model, "coef_", None)
+    kind = "Absolute Coefficient"
+    if values is None:
+        values = getattr(model, "feature_importances_", None)
+        kind = "Feature Importance"
+    if values is None:
+        return kind, []
+    values = np.asarray(values, dtype=float).reshape(-1)
+    if len(values) != len(feature_names):
+        return kind, []
+    if kind == "Absolute Coefficient":
+        values = np.abs(values)
+    order = np.argsort(values)[::-1][:min(22, len(values))]
+    return kind, [(str(feature_names[i]), float(values[i])) for i in order]
 
 
 def build_model_factories(cfg: Dict[str, Any]) -> Dict[str, Any]:
@@ -268,8 +285,66 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
             summ_run_dir.mkdir(parents=True, exist_ok=True)
             model_summary_df.to_csv(summ_dir / "model_summary.csv", index=False)
             model_summary_df.to_csv(summ_run_dir / "model_summary.csv", index=False)
+            family_names = {
+                "Naive Last-Value": "Baseline",
+                "Linear Regression": "Linear",
+                "CART": "Decision Tree",
+                "Random Forest": "Ensemble",
+                "XGBoost-style": "Gradient Boosting",
+            }
+            rich_model_cards = []
+            feature_names = list(X.columns)
+            lag_features = [name for name in feature_names if name.startswith("lag_")]
+            rolling_features = [name for name in feature_names if name.startswith("roll_")]
+            calendar_features = [name for name in feature_names if name.startswith(("hour_", "dow_", "month_"))]
+            for name in factories:
+                actual = y_test.to_numpy(dtype=float)
+                pred = test_predictions[name]
+                residual = actual - pred
+                diagnostics = residual_diagnostics(actual, pred)
+                rank_kind, ranked_features = _coefficient_or_importance(final_models[name], feature_names)
+                model_cv = cv_detail[cv_detail["model"] == name].copy() if len(cv_detail) else pd.DataFrame()
+                rich_model_cards.append({
+                    "model": name,
+                    "family": family_names[name],
+                    "selected_champion": name == champion_name,
+                    "parameters": final_models[name].get_params(),
+                    "training": {
+                        "feature_count": int(X.shape[1]),
+                        "training_rows_used": rows_used_map[name],
+                        "fit_seconds": fit_seconds_map[name],
+                        "predict_seconds_test": predict_seconds_map[name],
+                        "model_file": str((model_dir / f"{MODEL_SLUGS[name]}.pkl").relative_to(PROJECT_ROOT)),
+                        "lag_features": lag_features,
+                        "rolling_features": rolling_features,
+                        "calendar_features": calendar_features,
+                    },
+                    "model_specific": {
+                        "ranking_type": rank_kind,
+                        "feature_ranking": [{"feature": n, "importance": v} for n, v in ranked_features],
+                        "estimator_count": int(getattr(final_models[name], "n_estimators", 0)),
+                        "tree_count": int(len(getattr(final_models[name], "trees_", []))),
+                    },
+                    "validation_metrics": {k: float(v) for k, v in validation_summary.loc[name].items()},
+                    "test_metrics": {k: float(v) for k, v in test_summary.loc[name].items()},
+                    "test_residual_diagnostics": {
+                        "residual_mean": float(residual.mean()),
+                        "residual_std": float(residual.std(ddof=1)),
+                        "median_absolute_error": float(np.median(np.abs(residual))),
+                        "max_absolute_error": float(np.max(np.abs(residual))),
+                        **diagnostics,
+                    },
+                    "cv_folds": model_cv.to_dict(orient="records"),
+                })
             payload = {"run_id": run_id, "champion_selected_by": "minimum validation_RMSE", "champion": champion_name,
-                       "models": model_summary_df.to_dict(orient="records")}
+                       "models": model_summary_df.to_dict(orient="records"),
+                       "feature_schema": {
+                           "lag_features": lag_features,
+                           "rolling_features": rolling_features,
+                           "calendar_features": calendar_features,
+                       },
+                       "cv_detail": cv_detail.to_dict(orient="records"),
+                       "model_cards": rich_model_cards}
             for target in (summ_dir / "model_summary.json", summ_run_dir / "model_summary.json"):
                 with open(target, "w", encoding="utf-8") as fh:
                     json.dump(payload, fh, ensure_ascii=False, indent=2, default=str)
@@ -292,6 +367,8 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                 row = model_summary_df.set_index("model").loc[name]
                 cv_mean = row["cv_RMSE_mean"]
                 cv_std = row["cv_RMSE_std"]
+                card = next(card for card in rich_model_cards if card["model"] == name)
+                diag = card["test_residual_diagnostics"]
                 comparison_rows.append([
                     str(index), model_names[name], family_names[name],
                     "SUCCESS",
@@ -302,12 +379,17 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                     f"{float(row['test_RMSE']):,.3f}",
                     f"{float(row['test_MAPE (%)']):,.3f}",
                     f"{float(row['test_R2']):,.4f}",
+                    f"{float(diag['durbin_watson']):,.4f}",
+                    f"{float(diag['ljung_box_p']):,.4f}",
+                    f"{float(diag['jarque_bera_p']):,.4f}",
+                    f"{float(diag['breusch_pagan_lm_p']):,.4f}",
                     str(int(row["training_rows_used"])),
                     f"{float(row['fit_seconds']):,.4f}",
                 ])
             comparison_headers = ["#", "Model", "Family", "Status", "Features", "CV RMSE Mean ± Std",
                                   "Validation RMSE", "Test MAE", "Test RMSE", "Test MAPE (%)",
-                                  "Test R²", "Train/Train+Val Rows", "Fit Time (s)"]
+                                  "Test R²", "DW", "Ljung-Box p", "Jarque-Bera p",
+                                  "Breusch-Pagan p", "Train/Train+Val Rows", "Fit Time (s)"]
             comparison_md = "|" + "|".join(comparison_headers) + "|\n"
             comparison_md += "|" + "|".join(["---"] * len(comparison_headers)) + "|\n"
             for row in comparison_rows:
@@ -362,11 +444,39 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                 "3. Sau khi chọn champion, tất cả mô hình được refit trên Train+Validation rồi đánh giá một lần trên Hold-out Test.",
                 "4. Bản XGBoost-style là cây tăng cường cài bằng NumPy, không phải thư viện XGBoost chính thức.",
                 "",
-                "## 3. Hồ sơ Thống kê Chi tiết Từng Mô hình (Individual Model Cards)",
+                "## 2.1. Kiểm kê Đặc trưng Theo Nhóm (Feature Schema)",
+                f"- **Autoregressive Lag Features ({len(lag_features)}):** `{', '.join(lag_features)}`",
+                f"- **Lag values:** `1h, 2h, 3h, 6h, 12h, 24h, 48h, 168h`",
+                f"- **Rolling Features ({len(rolling_features)}):** `{', '.join(rolling_features)}`",
+                f"- **Rolling windows:** `6h, 12h, 24h, 168h`; mean và standard deviation được tính sau `shift(1)`.",
+                f"- **Calendar Features ({len(calendar_features)}):** `{', '.join(calendar_features)}`",
+                "- **Anti-leakage:** mọi rolling statistic chỉ dùng dữ liệu quá khứ trước timestamp mục tiêu.",
+                "",
+                "## 2.2. Chỉ số 5-Fold Walk-Forward Chi tiết",
                 "",
             ]
+            fold_headers = ["Fold", "Model", "Train Rows", "Validation Rows", "MAE", "MSE", "RMSE", "MAPE (%)", "sMAPE (%)", "R²"]
+            fold_md = "|" + "|".join(fold_headers) + "|\n"
+            fold_md += "|" + "|".join(["---"] * len(fold_headers)) + "|\n"
+            if len(cv_detail):
+                for _, cv_row in cv_detail.sort_values(["fold", "model"]).iterrows():
+                    fold_md += "| " + " | ".join([
+                        str(int(cv_row["fold"])), display_model_name(str(cv_row["model"])),
+                        str(int(cv_row["train_rows"])), str(int(cv_row["validation_rows"])),
+                        f"{float(cv_row['MAE']):,.3f}", f"{float(cv_row['MSE']):,.3f}",
+                        f"{float(cv_row['RMSE']):,.3f}", f"{float(cv_row['MAPE (%)']):,.3f}",
+                        f"{float(cv_row['sMAPE (%)']):,.3f}", f"{float(cv_row['R2']):,.4f}",
+                    ]) + " |\n"
+            else:
+                fold_md += "| N/A | Cross-validation disabled | - | - | - | - | - | - | - | - |\n"
+            md_lines += [fold_md.rstrip(), "", "## 3. Hồ sơ Thống kê Chi tiết Từng Mô hình (Individual Model Cards)", ""]
+            md_lines_old_start = len(md_lines)
             for number, name in enumerate(model_summary_df["model"], start=1):
                 row = summary_lookup.loc[name]
+                rich_card = next(card for card in rich_model_cards if card["model"] == name)
+                rank_kind = rich_card["model_specific"]["ranking_type"]
+                ranked_features = rich_card["model_specific"]["feature_ranking"]
+                residuals = rich_card["test_residual_diagnostics"]
                 md_lines += [
                     f"### 3.{number}. {display_model_name(name)}",
                     "```text",
@@ -380,27 +490,78 @@ def run_pipeline(run_id: Optional[str] = None, fast: bool = False, run_cv: bool 
                     f"Feature Count: {int(row['feature_count'])}",
                     f"Selected Champion: {'True' if bool(row['selected_champion']) else 'False'}",
                     f"Model Parameters: {row['model_parameters']}",
+                    f"Estimator Count: {rich_card['model_specific']['estimator_count']}",
+                    f"Tree Count: {rich_card['model_specific']['tree_count']}",
+                    "=" * 78,
+                    "MODEL-SPECIFIC FEATURE / COEFFICIENT RANKING",
+                    "-" * 78,
+                ]
+                md_lines.append(f"Ranking Type: {rank_kind}")
+                if ranked_features:
+                    md_lines.append("Rank Feature                         Value")
+                    md_lines.append("-" * 78)
+                    for rank, item in enumerate(ranked_features, start=1):
+                        md_lines.append(f"{rank:4d} {item['feature']:<32s} {item['importance']:>12.8f}")
+                else:
+                    md_lines.append("No intrinsic coefficient/importance ranking is available.")
+                md_lines += [
                     "=" * 78,
                     "CROSS-VALIDATION & HOLD-OUT TEST METRICS",
                     "-" * 78,
                     f"CV RMSE Mean: {float(row['cv_RMSE_mean']):,.3f} | CV RMSE Std: {float(row['cv_RMSE_std']):,.3f}",
+                    f"CV MAE Mean: {float(row['cv_MAE_mean']):,.3f} | CV MAE Std: {float(row['cv_MAE_std']):,.3f}",
+                    f"CV MSE Mean: {float(row['cv_MSE_mean']):,.3f} | CV MSE Std: {float(row['cv_MSE_std']):,.3f}",
+                    f"CV MAPE Mean: {float(row['cv_MAPE (%)_mean']):,.3f}% | CV sMAPE Mean: {float(row['cv_sMAPE (%)_mean']):,.3f}%",
+                    f"CV R² Mean: {float(row['cv_R2_mean']):,.4f} | CV R² Std: {float(row['cv_R2_std']):,.4f}",
                     f"Validation MAE: {float(row['validation_MAE']):,.3f}",
                     f"Validation MSE: {float(row['validation_MSE']):,.3f}",
                     f"Validation RMSE: {float(row['validation_RMSE']):,.3f}",
                     f"Validation MAPE: {float(row['validation_MAPE (%)']):,.3f}%",
+                    f"Validation sMAPE: {float(row['validation_sMAPE (%)']):,.3f}%",
                     f"Validation R²: {float(row['validation_R2']):,.4f}",
                     f"Test MAE: {float(row['test_MAE']):,.3f}",
                     f"Test MSE: {float(row['test_MSE']):,.3f}",
                     f"Test RMSE: {float(row['test_RMSE']):,.3f}",
                     f"Test MAPE: {float(row['test_MAPE (%)']):,.3f}%",
+                    f"Test sMAPE: {float(row['test_sMAPE (%)']):,.3f}%",
                     f"Test R²: {float(row['test_R2']):,.4f}",
+                    f"Residual Mean: {residuals['residual_mean']:,.3f}",
+                    f"Residual Std: {residuals['residual_std']:,.3f}",
+                    f"Residual Skew: {residuals['residual_skew']:,.4f}",
+                    f"Residual Excess Kurtosis: {residuals['residual_kurtosis']:,.4f}",
+                    f"Median Absolute Error: {residuals['median_absolute_error']:,.3f}",
+                    f"Max Absolute Error: {residuals['max_absolute_error']:,.3f}",
+                    "=" * 78,
+                    "RESIDUAL STATISTICAL DIAGNOSTICS",
+                    "-" * 78,
+                    f"Ljung-Box (L={int(residuals['ljung_box_lag'])}) Q: {residuals['ljung_box_q']:,.3f}",
+                    f"Ljung-Box p-value: {residuals['ljung_box_p']:,.6f}",
+                    f"Ljung-Box p>=0.05: {'PASS' if residuals['ljung_box_pass'] else 'FAIL'}",
+                    f"Durbin-Watson: {residuals['durbin_watson']:,.4f}",
+                    f"Durbin-Watson 1.5<=DW<=2.5: {'PASS' if residuals['durbin_watson_pass'] else 'FAIL'}",
+                    f"Jarque-Bera Statistic: {residuals['jarque_bera_stat']:,.3f}",
+                    f"Jarque-Bera p-value: {residuals['jarque_bera_p']:,.6f}",
+                    f"Normal Residual (JB p>=0.05): {'PASS' if residuals['jarque_bera_normal_pass'] else 'FAIL'}",
+                    f"Breusch-Pagan LM: {residuals['breusch_pagan_lm']:,.3f}",
+                    f"Breusch-Pagan LM p-value: {residuals['breusch_pagan_lm_p']:,.6f}",
+                    f"Breusch-Pagan p>=0.05: {'PASS' if residuals['breusch_pagan_pass'] else 'FAIL'}",
                     f"Fit Time: {float(row['fit_seconds']):,.4f}s",
+                    f"Test Prediction Time: {float(row['predict_seconds_test']):,.4f}s",
                     f"Training Rows Used: {int(row['training_rows_used'])}",
                     f"Model File: {row['model_file']}",
                     "=" * 78,
-                    "```",
-                    "",
+                    "5-FOLD CV DETAIL",
+                    "-" * 78,
                 ]
+                for cv_row in rich_card["cv_folds"]:
+                    md_lines.append(
+                        f"Fold {int(cv_row['fold'])}: Train={int(cv_row['train_rows'])}, "
+                        f"Val={int(cv_row['validation_rows'])}, MAE={float(cv_row['MAE']):,.3f}, "
+                        f"MSE={float(cv_row['MSE']):,.3f}, RMSE={float(cv_row['RMSE']):,.3f}, "
+                        f"MAPE={float(cv_row['MAPE (%)']):,.3f}%, sMAPE={float(cv_row['sMAPE (%)']):,.3f}%, "
+                        f"R2={float(cv_row['R2']):,.4f}"
+                    )
+                md_lines += ["=" * 78, "```", ""]
             for target in (summ_dir / "model_summary.md", summ_run_dir / "model_summary.md"):
                 Path(target).write_text("\n".join(md_lines) + "\n", encoding="utf-8")
             cv_detail.to_csv(summ_dir / "cv_fold_metrics.csv", index=False)

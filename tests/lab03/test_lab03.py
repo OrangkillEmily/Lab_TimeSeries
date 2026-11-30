@@ -59,6 +59,21 @@ class Lab03Tests(unittest.TestCase):
         self.assertAlmostEqual(m["MSE"], 2/3)
         self.assertAlmostEqual(m["RMSE"], np.sqrt(2/3))
 
+    def test_residual_diagnostics_include_statistical_checks(self):
+        from src.lab03.metrics import residual_diagnostics
+        rng = np.random.default_rng(42)
+        y = rng.normal(100.0, 5.0, size=500)
+        p = y + rng.normal(0.0, 1.0, size=500)
+        diagnostics = residual_diagnostics(y, p)
+        required = {
+            "ljung_box_q", "ljung_box_p", "ljung_box_pass",
+            "durbin_watson", "durbin_watson_pass",
+            "jarque_bera_stat", "jarque_bera_p",
+            "breusch_pagan_lm", "breusch_pagan_lm_p",
+            "breusch_pagan_pass",
+        }
+        self.assertTrue(required.issubset(diagnostics))
+
     def test_all_scratch_models_fit_and_predict(self):
         X = self.X.iloc[:350].to_numpy(dtype=float)
         y = self.y.iloc[:350].to_numpy(dtype=float)
