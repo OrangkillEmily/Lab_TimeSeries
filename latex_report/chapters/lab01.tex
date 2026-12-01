@@ -1,0 +1,266 @@
+\section{Lab 1: Khám phá, Phân rã và Chất lượng Dữ liệu Chuỗi Thời gian}
+
+Lab 1 xây dựng nền tảng phân tích chuỗi thời gian đơn biến trên bộ dữ liệu \texttt{AirPassengers.csv} (Run ID: \texttt{20261123\_154119\_4f8c41}), thực hiện tuần tự từ khám phá dữ liệu (EDA), kiểm tra tự tương quan ACF/PACF, đối chứng nhiễu trắng (White Noise), phân rã cấu trúc Classical/STL, kiểm định chất lượng dữ liệu (điền khuyết và phát hiện ngoại lai) đến trực quan hóa quy luật mùa vụ.
+
+\subsection{Mục tiêu, môi trường và cấu hình thực nghiệm}
+Toàn bộ siêu tham số thực nghiệm của Lab 1 được quản lý tập trung tại nhánh \texttt{lab01} trong tệp \texttt{config.yaml} với \texttt{random\_seed = 42} nhằm đảm bảo khả năng tái lập.
+
+\begin{table}[H]
+  \centering
+  \caption{Môi trường thư viện và cấu hình tham số thực nghiệm của Lab 1}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{|l|X|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Thành phần}} & \textcolor{white}{\textbf{Thông số cấu hình / Phiên bản yêu cầu}} \\
+    \hline
+    Thư viện lõi (\texttt{requirements.txt}) & \texttt{numpy>=1.24}, \texttt{pandas>=2.0}, \texttt{statsmodels>=0.14}, \texttt{scipy>=1.10}, \texttt{matplotlib>=3.7}, \texttt{seaborn>=0.12}, \texttt{pyyaml>=6.0} \\
+    \hline
+    Dữ liệu đầu vào & \texttt{data/raw/AirPassengers.csv} (cột ngày: \texttt{Month}, cột giá trị: \texttt{Passengers}, tần suất \texttt{MS}) \\
+    \hline
+    Tham số phân tích (\texttt{config.yaml}) & \texttt{seasonal\_period = 12}, \texttt{acf\_pacf\_nlags = 40}, \texttt{rolling\_window = 12}, \texttt{white\_noise\_n = 1000} ($\mu=0.0, \sigma=1.0$) \\
+    \hline
+    Tham số chất lượng dữ liệu & \texttt{zscore\_threshold = 3.0}, \texttt{iqr\_multiplier = 1.5}; kịch bản thực tế mô phỏng 11 điểm NaN (7.64\%) và 3 điểm ngoại lai \\
+    \hline
+    Kiến trúc mã nguồn & \texttt{src/lab01/} (\texttt{data\_loader.py}, \texttt{eda.py}, \texttt{decomposition.py}, \texttt{quality.py}, \texttt{visualize.py}, \texttt{pipeline.py}, \texttt{report.py}) \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Khám phá dữ liệu (EDA) -- AirPassengers}
+Bộ dữ liệu gồm 144 quan sát theo tháng từ \texttt{1949-01-01} đến \texttt{1960-12-01}, sạch hoàn toàn (0 giá trị thiếu, 0 ngày trùng lặp). Số lượng hành khách tăng trưởng gấp 3.86 lần trong giai đoạn khảo sát, đồng thời biên độ dao động mùa vụ giãn nở mạnh từ 44.0 (năm 1949) lên 232.0 (năm 1960).
+
+\begin{table}[H]
+  \centering
+  \caption{Thống kê mô tả và hồ sơ EDA của chuỗi AirPassengers}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{|l|X|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Chỉ tiêu EDA}} & \textcolor{white}{\textbf{Giá trị trích xuất}} \\
+    \hline
+    Số quan sát / Tần suất / Kiểu & 144 tháng | \texttt{MS} (Monthly Start) | \texttt{DatetimeIndex} \& \texttt{int64} \\
+    \hline
+    Khoảng thời gian & 1949-01-01 $\rightarrow$ 1960-12-01 \\
+    \hline
+    Chất lượng dữ liệu gốc & Missing = 0 | Ngày trùng lặp = 0 (Sạch 100\%) \\
+    \hline
+    Mean / Std / CV / Skewness & 280.3 / 119.97 nghìn khách | CV = 42.8\% | Skew = 0.583 \\
+    \hline
+    Min / Q25 / Median / Q75 / Max & 104.0 (11/1949) / 180.0 / 265.5 / 360.5 / 622.0 (07/1960) \\
+    \hline
+    Tăng trưởng \& Biên độ mùa vụ & Tăng gấp 3.86 lần; biên độ năm 1949: 44.0 $\rightarrow$ năm 1960: 232.0 \\
+    \hline
+    Định hướng Train/Test (Lab 02) & 80\% Train (115 tháng: 01/1949--07/1958) / 20\% Test (29 tháng: 08/1958--12/1960), \texttt{shuffle=False} \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\begin{techbox}[Lưu ý về phân chia tập dữ liệu]
+Lab 01 tập trung phân tích cấu trúc, phân rã và kiểm định chất lượng dữ liệu trên toàn chuỗi; bước chia Train/Test tuần tự (\texttt{shuffle=False}) được áp dụng ở Lab 02 nhằm ngăn chặn rò rỉ dữ liệu thời gian (Data Leakage).
+\end{techbox}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{reports/lab01/figures/01_full_series_overview.png}
+  \caption{Tổng quan chuỗi thời gian AirPassengers giai đoạn 1949--1960.}
+  \label{fig:lab01_overview}
+\end{figure}
+
+\subsection{Phân tích Tự tương quan (ACF / PACF -- 40 Lags)}
+Khảo sát 40 độ trễ với dải tin cậy 95\% tại $\pm 0.1633$ cho thấy toàn bộ \textbf{40/40} độ trễ ACF đều vượt ngưỡng có ý nghĩa thống kê, suy giảm rất chậm kèm các đỉnh lặp lại theo bội số của 12:
+\begin{itemize}[leftmargin=1.5em]
+  \item Giá trị ACF tại các mốc chu kỳ: $\text{ACF}(1) = 0.948$, $\text{ACF}(12) = 0.7604$, $\text{ACF}(24) = 0.5322$, $\text{ACF}(36) = 0.337$.
+  \item Có \textbf{6} độ trễ PACF vượt ngưỡng tin cậy (các lag: 1, 2, 9, 10, 11, 13), trong đó nổi bật nhất là $\text{PACF}(1) = 0.948$, $\text{PACF}(13) = -0.5397$, $\text{PACF}(9) = 0.2325$, $\text{PACF}(2) = -0.2294$ và $\text{PACF}(11) = 0.1713$.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{reports/lab01/figures/02_acf_pacf_airpassengers.png}
+  \caption{Biểu đồ hàm tự tương quan (ACF) và tự tương quan riêng phần (PACF) của AirPassengers với 40 lags.}
+  \label{fig:lab01_acf_pacf}
+\end{figure}
+
+\subsection{Kiểm chứng Nhiễu trắng (White Noise -- 1.000 điểm)}
+Chuỗi nhiễu trắng chuẩn hóa gồm $n = 1.000$ điểm được mô phỏng với $\text{mean} = -0.0289$, $\text{std} = 0.9892$ và dải tin cậy 95\% là $\pm 0.0620$. Kết quả đối chiếu định lượng với AirPassengers được tổng hợp trong Bảng~\ref{tab:lab01_wn}.
+
+\begin{table}[H]
+  \centering
+  \caption{Đối chiếu định lượng giữa chuỗi White Noise mô phỏng và AirPassengers}
+  \label{tab:lab01_wn}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{|l|X|X|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Tiêu chí}} & \textcolor{white}{\textbf{White Noise ($n=1.000$)}} & \textcolor{white}{\textbf{AirPassengers ($n=144$)}} \\
+    \hline
+    Cấu trúc chuỗi & Dao động ngẫu nhiên quanh 0 ($\mu=-0.0289, \sigma=0.9892$) & Xu hướng tăng dài hạn và mùa vụ 12 tháng rõ rệt \\
+    \hline
+    Tỷ lệ lag trong dải 95\% & 97.5\% (39/40 lag; chỉ lag 1 vượt nhẹ $\pm 0.0620$) & 0\% (40/40 lag vượt ngưỡng $\pm 0.1633$) \\
+    \hline
+    ACF tại lag 1 & 0.0871 (tiệm cận 0 ngay lập tức) & 0.9480 (suy giảm rất chậm, chuỗi không dừng) \\
+    \hline
+    Kiểm định Ljung-Box & $p(10)=0.3282$; $p(20)=0.1443$ ($>0.05$, không bác bỏ $H_0$) & $p(20)=5.30 \times 10^{-292}$ ($\ll 0.05$, tự tương quan cực mạnh) \\
+    \hline
+    Khả năng dự báo & Không chứa quy luật quá khứ để dự báo & Rất giàu cấu trúc, phù hợp cho SARIMA/ETS \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/03_white_noise_series.png}
+  \caption{Chuỗi nhiễu trắng mô phỏng 1.000 điểm.}
+  \label{fig:lab01_wn_series}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/04_white_noise_vs_airpassengers_acf.png}
+  \caption{So sánh cấu trúc ACF giữa White Noise và AirPassengers.}
+  \label{fig:lab01_wn_acf}
+\end{figure}
+
+\subsection{Phân rã Chuỗi Thời gian (Classical Multiplicative \& STL)}
+Với chu kỳ mùa vụ $m = 12$, hai phương pháp phân rã được đối chiếu:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Classical Decomposition:} Phương sai phần dư của mô hình \textbf{Additive} là $371.2225$, trong khi mô hình \textbf{Multiplicative} chỉ là $0.001106$. Điều này khẳng định cấu trúc nhân (Multiplicative) phù hợp hơn do biên độ mùa vụ tăng tỷ lệ thuận theo xu hướng.
+  \item \textbf{STL Decomposition:} Độ mạnh xu hướng đạt $F_T = 0.9957$ và độ mạnh mùa vụ đạt $F_S = 0.972$. Phần dư STL có $\text{mean} = -0.6682$, $\text{std} = 7.3585$, với 27/30 lags (90.0\%) nằm trong dải tin cậy 95\% ($\pm 0.1633$); kiểm định Ljung-Box cho $p(10) = 0.0356$ và $p(20) = 0.2567$.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/05_classical_decomposition_multiplicative.png}
+  \caption{Kết quả phân rã Classical Multiplicative trên chuỗi AirPassengers ($m=12$).}
+  \label{fig:lab01_classical}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/06_stl_decomposition.png}
+  \caption{Kết quả phân rã STL (Trend, Seasonal và Residual).}
+  \label{fig:lab01_stl}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/07_stl_residual_diagnostics.png}
+  \caption{Chẩn đoán phần dư của mô hình phân rã STL.}
+  \label{fig:lab01_stl_resid}
+\end{figure}
+
+\subsection{Kiểm định Chất lượng Dữ liệu (Điền khuyết \& Phát hiện Ngoại lai)}
+Để đánh giá độ bền của quy trình làm sạch, hệ thống giả lập \textbf{11 điểm khuyết thiếu (NaN)} (chiếm 7.64\%) và chèn \textbf{3 điểm ngoại lai} tại các mốc \texttt{1952-08-01}, \texttt{1955-02-01} và \texttt{1958-11-01}.
+
+\subsubsection{Đánh giá phương pháp điền khuyết (Imputation)}
+Cả hai phương pháp đều xử lý hết 11 điểm khuyết thiếu (còn lại 0 NaN), nhưng \textbf{Time Interpolation} giảm gần một nửa sai số so với Forward-fill nhờ tận dụng xu hướng cục bộ giữa hai mốc thời gian lân cận (Bảng~\ref{tab:lab01_imputation}).
+
+\begin{table}[H]
+  \centering
+  \caption{So sánh hiệu quả điền khuyết trên 11 điểm NaN giả lập}
+  \label{tab:lab01_imputation}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Phương pháp}} & \textcolor{white}{\textbf{MAE}} & \textcolor{white}{\textbf{RMSE}} & \textcolor{white}{\textbf{MAPE (\%)}} \\
+    \hline
+    Forward-fill & 38.0909 & 46.3357 & 11.7501 \\
+    \hline
+    \textbf{Time Interpolation (Tốt hơn)} & \textbf{19.4069} & \textbf{23.4042} & \textbf{6.2623} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/08_missing_imputation_eval.png}
+  \caption{So sánh kết quả điền khuyết giữa Forward-fill và Time Interpolation.}
+  \label{fig:lab01_imputation}
+\end{figure}
+
+\subsubsection{So sánh phương pháp phát hiện ngoại lai (Outlier Detection)}
+Các phương pháp toàn cục (\texttt{ZScore\_Global}, \texttt{IQR\_Global}) hoàn toàn thất bại (Recall = 0.0) vì sự hiện diện của xu hướng tăng và biên độ mùa vụ lớn làm loãng ngưỡng thống kê toàn cục. Trong khi đó, \textbf{STL\_Log\_Robust\_MAD} tách riêng phần dư trên thang log trước khi áp ngưỡng MAD, đạt độ chính xác tuyệt đối (\textbf{F1 = 1.0}).
+
+\begin{table}[H]
+  \centering
+  \caption{So sánh 4 phương pháp phát hiện ngoại lai trên 3 điểm ngoại lai giả lập}
+  \label{tab:lab01_outliers}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|c|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Phương pháp}} & \textcolor{white}{\textbf{Phát hiện}} & \textcolor{white}{\textbf{TP}} & \textcolor{white}{\textbf{FP}} & \textcolor{white}{\textbf{FN}} & \textcolor{white}{\textbf{Precision}} & \textcolor{white}{\textbf{Recall}} & \textcolor{white}{\textbf{F1}} \\
+    \hline
+    Rolling $3\sigma$ & 2 & 2 & 0 & 1 & 1.0000 & 0.6667 & 0.8000 \\
+    \hline
+    Z-Score Global & 0 & 0 & 0 & 3 & 0.0000 & 0.0000 & 0.0000 \\
+    \hline
+    IQR Global & 0 & 0 & 0 & 3 & 0.0000 & 0.0000 & 0.0000 \\
+    \hline
+    \textbf{STL Log Robust MAD} & \textbf{3} & \textbf{3} & \textbf{0} & \textbf{0} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Sau khi thay thế toàn bộ 3 điểm ngoại lai và điền 11 điểm NaN (tổng cộng 14 điểm bị làm hỏng), sai số khôi phục cuối cùng đạt $\text{MAE} = 21.1379$, $\text{RMSE} = 24.5704$ và $\text{MAPE} = 7.1345\%$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/09_rolling_outliers_detection.png}
+  \caption{Phát hiện ngoại lai bằng phương pháp Rolling $3\sigma$.}
+  \label{fig:lab01_rolling_out}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/10_stl_log_outliers_detection.png}
+  \caption{Phát hiện ngoại lai bằng phương pháp STL Log Robust MAD (đạt F1 = 1.0).}
+  \label{fig:lab01_stl_out}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/11_before_after_cleaning.png}
+  \caption{So sánh chuỗi AirPassengers trước và sau quy trình làm sạch 14 điểm bị làm hỏng.}
+  \label{fig:lab01_before_after}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/12_residuals_comparison.png}
+  \caption{Đối chiếu phần dư trước và sau khi làm sạch dữ liệu.}
+  \label{fig:lab01_resid_comp}
+\end{figure}
+
+\subsection{Trực quan hóa chuyên sâu và Quy luật Mùa vụ}
+Phân tích thống kê trượt (cửa sổ 12 tháng) và bản đồ nhiệt mùa vụ làm rõ các đặc trưng vận hành quan trọng của chuỗi hành khách hàng không:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Phương sai thay đổi (Heteroscedasticity):} Hệ số tương quan giữa Rolling Mean và Rolling Std đạt $r = 0.9591$, khẳng định phương sai tăng mạnh theo xu hướng -- cơ sở trực tiếp để áp dụng biến đổi log ở Lab 02.
+  \item \textbf{Tốc độ tăng trưởng kép hàng năm (CAGR):} Đạt \textbf{12.79\%/năm}.
+  \item \textbf{Đỉnh và đáy mùa vụ:} Cao điểm rơi vào \textbf{Tháng 7} (trung bình 351.33 nghìn khách, Seasonal Index = 1.2364); thấp điểm rơi vào \textbf{Tháng 11} (trung bình 232.83 nghìn khách, Seasonal Index = 0.832).
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/13_rolling_statistics.png}
+  \caption{Thống kê trượt Rolling Mean và Rolling Std với cửa sổ 12 tháng ($r = 0.9591$).}
+  \label{fig:lab01_rolling_stats}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/14_seasonal_trends.png}
+  \caption{Xu hướng mùa vụ theo từng tháng qua các năm 1949--1960.}
+  \label{fig:lab01_seasonal_trends}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab01/figures/15_heatmaps_seasonality.png}
+  \caption{Bản đồ nhiệt mùa vụ (Year $\times$ Month) thể hiện cao điểm Tháng 7 và thấp điểm Tháng 11.}
+  \label{fig:lab01_heatmap}
+\end{figure}
+
+\subsection{Kết luận Lab 1}
+Bộ dữ liệu \texttt{AirPassengers} \textbf{rất phù hợp để dự báo}: không phải nhiễu trắng ($p_{\text{Ljung-Box}} = 5.30 \times 10^{-292}$), sạch 100\%, có xu hướng tăng trưởng mạnh ($F_T = 0.9957$, CAGR 12.79\%/năm) và cấu trúc mùa vụ 12 tháng ổn định ($F_S = 0.972$). Do phương sai tăng theo xu hướng ($r = 0.9591$, dạng Multiplicative), các bài thực hành tiếp theo cần áp dụng biến đổi log kết hợp mô hình \textbf{SARIMA$(p,d,q)(P,D,Q,12)$} hoặc \textbf{Holt-Winters Multiplicative}.

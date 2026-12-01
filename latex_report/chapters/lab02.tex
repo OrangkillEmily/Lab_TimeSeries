@@ -1,0 +1,311 @@
+\section{Lab 2: Kiểm định Tính dừng (ADF), Nhận diện Bậc và Mô hình ARIMA/SARIMA}
+
+Lab 2 triển khai quy trình dự báo thống kê cổ điển theo phương pháp Box--Jenkins trên hai bộ dữ liệu chuỗi thời gian theo tháng: \textbf{Dataset 01 -- Monthly Retail Sales (US)} (Run ID: \texttt{dataset1\_20261123\_164632\_06ae0c}) và \textbf{Dataset 02 -- AirPassengers} (Run ID: \texttt{dataset2\_20261123\_164700\_07c69c}). Quy trình đi từ khám phá dữ liệu, phân chia Train/Test tuần tự 80/20 (\texttt{shuffle=False}), kiểm định nghiệm đơn vị ADF, xác định bậc qua ACF/PACF đến đối chứng các thế hệ mô hình ARIMA, SARIMA và Log-SARIMA.
+
+\subsection{Mục tiêu, cấu hình và kiến trúc thực nghiệm}
+\begin{table}[H]
+  \centering
+  \caption{Thông số cấu hình chung và kiến trúc mã nguồn của Lab 2}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{|l|X|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Thành phần}} & \textcolor{white}{\textbf{Thông số thực nghiệm (\texttt{config.yaml})}} \\
+    \hline
+    Dataset 01 & \texttt{data/raw/Monthly Retail Sales.csv} (cột \texttt{date}, \texttt{value}; tần suất \texttt{MS}, $s=12$) \\
+    \hline
+    Dataset 02 & \texttt{data/raw/AirPassengers.csv} (cột \texttt{Month}, \texttt{Passengers}; tần suất \texttt{MS}, $s=12$) \\
+    \hline
+    Phân chia dữ liệu & 80\% Train / 20\% Test (\texttt{shuffle=False}, chống rò rỉ dữ liệu thời gian) \\
+    \hline
+    Kiểm định \& Đánh giá & Kiểm định ADF ($\alpha=0.05$), Ljung-Box ($p \ge 0.05$), AIC/BIC theo từng nhóm thang đo, MAE, RMSE, MAPE, $R^2$ \\
+    \hline
+    Kiến trúc mã nguồn & \texttt{src/lab02/} (\texttt{data\_loader.py}, \texttt{stats.py}, \texttt{acf\_pacf\_analysis.py}, \texttt{modeling.py}, \texttt{model\_summary.py}, \texttt{pipeline.py}, \texttt{lab02\_models/}) \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================
+\subsection{Dataset 01: Monthly Retail Sales (US, 07/1991 -- 06/2008)}
+% ==============================================================================
+
+\subsubsection{Khám phá dữ liệu (EDA) và Phân chia Train/Test}
+Chuỗi gồm 204 quan sát theo tháng, không có giá trị khuyết thiếu hay trùng lặp thời gian, tăng trưởng gấp 5.51 lần từ đầu đến cuối giai đoạn khảo sát.
+
+\begin{table}[H]
+  \centering
+  \caption{Thống kê mô tả và phân chia Train/Test cho Dataset 01 (Monthly Retail Sales)}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{|l|X|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Chỉ tiêu}} & \textcolor{white}{\textbf{Giá trị trích xuất}} \\
+    \hline
+    Số quan sát ($n$) / Missing / Trùng ngày & 204 tháng / 0 / 0 (kiểu \texttt{float64}, tần suất \texttt{MS}) \\
+    \hline
+    Khoảng thời gian & 1991-07-01 $\rightarrow$ 2008-06-01 \\
+    \hline
+    Mean / Std / CV / Skewness & 10.69 / 5.96 (CV = 55.7\%) | Skewness = 0.844 \\
+    \hline
+    Min / Q25 / Median / Q75 / Max & 2.81 (02/1992) / 5.84 / 9.32 / 14.29 / 29.67 (01/2008) \\
+    \hline
+    Tăng trưởng đầu $\rightarrow$ cuối & Gấp 5.51 lần \\
+    \hline
+    Tập Train (80\%, \texttt{shuffle=False}) & 163 tháng (1991-07-01 $\rightarrow$ 2005-01-01) | Mean = 8.48, Std = 3.94 \\
+    \hline
+    Tập Test (20\%, \texttt{shuffle=False}) & 41 tháng (2005-02-01 $\rightarrow$ 2008-06-01) | Mean = 19.51, Std = 4.18 \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset1/report/01_original_series.png}
+  \caption{Chuỗi thời gian gốc Monthly Retail Sales (US, 07/1991 -- 06/2008).}
+  \label{fig:lab02_d1_orig}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset1/report/02_train_test_split.png}
+  \caption{Phân chia tập Train (163 tháng) và Test (41 tháng) theo trình tự thời gian trên Dataset 01.}
+  \label{fig:lab02_d1_split}
+\end{figure}
+
+\subsubsection{Kiểm định tính dừng ADF và Phân tích ACF/PACF}
+Kiểm định Augmented Dickey--Fuller (ADF) trên tập Train cho thấy sai phân bậc 1 ($d=1$) vẫn chưa đủ làm chuỗi dừng do còn mùa vụ mạnh ($p = 0.4280$). Chỉ sau khi kết hợp sai phân mùa vụ ($d=1, D=1, s=12$), chuỗi mới đạt tính dừng rõ rệt ($p = 2.28 \times 10^{-14} < 0.05$).
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả kiểm định ADF trên tập Train của Dataset 01}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|c|l|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Chuỗi (Train)}} & \textcolor{white}{\textbf{Lags}} & \textcolor{white}{\textbf{ADF Stat}} & \textcolor{white}{\textbf{Critical 5\%}} & \textcolor{white}{\textbf{p-value}} & \textcolor{white}{\textbf{Kết luận}} \\
+    \hline
+    Chuỗi gốc (Raw) & 14 & 2.2309 & -2.8813 & 0.9989 & KHÔNG DỪNG \\
+    \hline
+    Sai phân bậc 1 ($d=1$) & 13 & -1.7061 & -2.8813 & 0.4280 & KHÔNG DỪNG \\
+    \hline
+    Sai phân kết hợp ($d=1, D=1, s=12$) & 4 & \textbf{-8.7879} & -2.8817 & \textbf{0.0000} & \textbf{DỪNG} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Phân tích tương quan trên hai bậc sai phân:
+\begin{itemize}[leftmargin=1.5em]
+  \item Sau sai phân $d=1$ (ngưỡng $\pm 0.154$): ACF vượt ngưỡng tại các lag \texttt{[1, 11, 12, 13, 23, 24, 25, 35, 36]} (đỉnh rất cao tại lag 12: $0.84$, lag 24: $0.68$, lag 36: $0.55$); PACF vượt ngưỡng tại \texttt{[1, 2, 10, 11, 12, 13, 15]}.
+  \item Sau sai phân kết hợp $d=1, D=1, s=12$ (ngưỡng $\pm 0.160$): ACF vượt ngưỡng tại \texttt{[1, 3, 4, 7, 23, 24, 26, 27]} ($\text{ACF}(1)=-0.57$); PACF vượt ngưỡng tại \texttt{[1, 2, 4, 5, 25, 36]} ($\text{PACF}(1)=-0.57$, $\text{PACF}(2)=-0.42$).
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset1/report/03_differencing.png}
+  \caption{Biến đổi sai phân bậc 1 ($d=1$) và sai phân kết hợp ($d=1, D=1, s=12$) trên Dataset 01.}
+  \label{fig:lab02_d1_diff}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset1/report/04_acf_pacf_d1.png}
+  \caption{Biểu đồ ACF và PACF sau sai phân bậc 1 ($d=1$) của Dataset 01.}
+  \label{fig:lab02_d1_acf1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset1/report/05_acf_pacf_d1_D1.png}
+  \caption{Biểu đồ ACF và PACF sau sai phân kết hợp ($d=1, D=1, s=12$) của Dataset 01.}
+  \label{fig:lab02_d1_acf2}
+\end{figure}
+
+\subsubsection{Đối chứng mô hình ARIMA vs SARIMA trên Dataset 01}
+Hai mô hình không mùa vụ ARIMA(1,1,1) và ARIMA(2,1,1) cho kết quả dự báo kém ($R^2 = -0.25$, MAPE $> 18\%$) và phần dư còn tự tương quan rất mạnh (Ljung-Box $p = 0.0$). Ngược lại, lưới tìm kiếm 18 cấu hình SARIMA ghi nhận \textbf{SARIMA(0,1,1)$\times$(0,1,1)$_{12}$} đạt cân bằng tốt nhất giữa độ chính xác và tính thỏa mãn giả định nhiễu trắng ($p_{\text{LB}} = 0.1053$, Jarque--Bera $p = 0.4558$).
+
+\begin{table}[H]
+  \centering
+  \caption{So sánh hiệu năng ARIMA và Top mô hình SARIMA trên tập Test của Dataset 01}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|c|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Mô hình}} & \textcolor{white}{\textbf{AIC}} & \textcolor{white}{\textbf{BIC}} & \textcolor{white}{\textbf{MAE}} & \textcolor{white}{\textbf{RMSE}} & \textcolor{white}{\textbf{MAPE}} & \textcolor{white}{\textbf{$R^2$}} & \textcolor{white}{\textbf{LB $p$}} \\
+    \hline
+    ARIMA(1,1,1) & 582.47 & 591.73 & 3.67 & 4.62 & 18.04\% & -0.2500 & 0.0000 \\
+    \hline
+    ARIMA(2,1,1) & 584.46 & 596.81 & 3.67 & 4.63 & 18.06\% & -0.2500 & 0.0000 \\
+    \hline
+    \textbf{SARIMA(0,1,1)$\times$(0,1,1)$_{12}$} & \textbf{233.85} & \textbf{242.59} & \textbf{1.45} & \textbf{1.84} & \textbf{8.21\%} & \textbf{0.8012} & \textbf{0.1053} \\
+    \hline
+    SARIMA(2,1,3)$\times$(0,1,1)$_{12}$ & 223.07 & 243.35 & 1.48 & 1.87 & 8.38\% & 0.7956 & 0.9712 \\
+    \hline
+    SARIMA(1,1,1)$\times$(0,1,1)$_{12}$ & 229.45 & 241.10 & 1.47 & 1.91 & 8.48\% & 0.7862 & 0.4558 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{techbox}[Kiểm toán đa tiêu chí mở rộng trên Dataset 01]
+Trong tệp tổng hợp pipeline (\texttt{dataset1\_pipeline\_summary.json}), nhóm \texttt{Log-SARIMA} đạt sai số ngoài mẫu thấp hơn trên thang đo gốc: \texttt{Log-SARIMA(1,1,1)x(0,1,1)\_12} đạt $\text{RMSE}=1.49$, $\text{MAE}=1.18$, $R^2=0.8697$; \texttt{Log-SARIMA(0,1,1)x(0,1,1)\_12} đạt $\text{MAPE}=6.38\%$, $R^2=0.8698$. Tuy nhiên, cả hai cấu hình này đều vi phạm kiểm định Ljung-Box ($p < 0.05$), còn \texttt{Log-SARIMA(2,1,3)x(0,1,1)\_12} có cảnh báo không hội tụ. Do đó, \textbf{SARIMA(0,1,1)$\times$(0,1,1)$_{12}$} được chọn làm mô hình khuyến nghị thỏa mãn đồng thời tính hội tụ và chuẩn phần dư nhiễu trắng.
+\end{techbox}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset1/report/06_best_sarima_residuals.png}
+  \caption{Chẩn đoán phần dư của mô hình SARIMA(0,1,1)$\times$(0,1,1)$_{12}$ trên Dataset 01.}
+  \label{fig:lab02_d1_sarima_res}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset1/report/07_best_sarima_forecast.png}
+  \caption{Dự báo trên tập Test của mô hình SARIMA(0,1,1)$\times$(0,1,1)$_{12}$ trên Dataset 01.}
+  \label{fig:lab02_d1_sarima_fc}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset1/report/08_arima_vs_sarima.png}
+  \caption{Đối chứng trực quan đường dự báo giữa ARIMA và SARIMA trên Dataset 01.}
+  \label{fig:lab02_d1_comp}
+\end{figure}
+
+% ==============================================================================
+\subsection{Dataset 02: AirPassengers (01/1949 -- 12/1960)}
+% ==============================================================================
+
+\subsubsection{Khám phá dữ liệu và Phân chia Train/Test}
+Kế thừa phân tích từ Lab 1, chuỗi AirPassengers (144 tháng, không khuyết thiếu) được chia tuần tự 80/20 thành 115 tháng Train (1949-01-01 $\rightarrow$ 1958-07-01; $\text{Mean}=239.95, \text{Std}=91.35$) và 29 tháng Test (1958-08-01 $\rightarrow$ 1960-12-01; $\text{Mean}=440.31, \text{Std}=79.51$).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/01_original_series.png}
+  \caption{Chuỗi thời gian gốc AirPassengers (01/1949 -- 12/1960).}
+  \label{fig:lab02_d2_orig}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/02_train_test_split.png}
+  \caption{Phân chia tập Train (115 tháng) và Test (29 tháng) trên Dataset 02.}
+  \label{fig:lab02_d2_split}
+\end{figure}
+
+\subsubsection{Kiểm định ADF và Phân tích ACF/PACF}
+Tương tự Dataset 01, chuỗi AirPassengers chỉ đạt tính dừng sau khi áp dụng đồng thời sai phân bậc 1 và sai phân mùa vụ chu kỳ 12 ($p = 1.38 \times 10^{-22}$).
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả kiểm định ADF trên tập Train của Dataset 02 (AirPassengers)}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|c|l|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Chuỗi (Train)}} & \textcolor{white}{\textbf{Lags}} & \textcolor{white}{\textbf{ADF Stat}} & \textcolor{white}{\textbf{Critical 5\%}} & \textcolor{white}{\textbf{p-value}} & \textcolor{white}{\textbf{Kết luận}} \\
+    \hline
+    Chuỗi gốc (Raw) & 13 & -0.3569 & -2.8906 & 0.9171 & KHÔNG DỪNG \\
+    \hline
+    Sai phân bậc 1 ($d=1$) & 13 & -2.5396 & -2.8909 & 0.1061 & KHÔNG DỪNG \\
+    \hline
+    Sai phân kết hợp ($d=1, D=1, s=12$) & 0 & \textbf{-12.1763} & -2.8906 & \textbf{0.0000} & \textbf{DỪNG} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Phân tích ACF/PACF trên tập Train:
+\begin{itemize}[leftmargin=1.5em]
+  \item Sau sai phân $d=1$ (ngưỡng $\pm 0.184$): ACF vượt ngưỡng tại \texttt{[1, 4, 8, 9, 11, 12, 13, 16, 20, 23, 24, 32, 36]} ($\text{ACF}(12)=0.80, \text{ACF}(24)=0.64$); PACF vượt ngưỡng tại \texttt{[1, 2, 4, 7, 8, 10, 11, 12]}.
+  \item Sau sai phân kết hợp $d=1, D=1, s=12$ (ngưỡng $\pm 0.194$): các đỉnh mùa vụ tại lag 12, 24, 36 đã bị triệt tiêu hoàn toàn; chỉ còn ACF vượt ngưỡng tại \texttt{[1, 3, 23]} ($\text{ACF}(1)=-0.20$) và PACF tại \texttt{[1, 20, 23]} ($\text{PACF}(1)=-0.20$).
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/03_differencing.png}
+  \caption{Biến đổi sai phân $d=1$ và $d=1, D=1, s=12$ trên Dataset 02 (AirPassengers).}
+  \label{fig:lab02_d2_diff}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/04_acf_pacf_d1.png}
+  \caption{Biểu đồ ACF và PACF sau sai phân bậc 1 ($d=1$) của Dataset 02.}
+  \label{fig:lab02_d2_acf1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/05_acf_pacf_d1_D1.png}
+  \caption{Biểu đồ ACF và PACF sau sai phân kết hợp ($d=1, D=1, s=12$) của Dataset 02.}
+  \label{fig:lab02_d2_acf2}
+\end{figure}
+
+\subsubsection{Đối chứng 3 thế hệ mô hình: ARIMA $\rightarrow$ SARIMA $\rightarrow$ Log-SARIMA}
+Do AirPassengers có cấu trúc nhân (Multiplicative -- phương sai tăng theo xu hướng), việc nâng cấp từ ARIMA sang SARIMA (lưới 24 mô hình) giúp giảm RMSE từ 82.62 xuống 24.85 ($R^2 = 0.8988$). Khi áp dụng thêm biến đổi Logarit tự nhiên $\ln(Y_t)$ để ổn định phương sai trước khi khớp SARIMA (lưới 24 mô hình), sai số tiếp tục giảm sâu: \textbf{Log-SARIMA(1,1,0)$\times$(0,1,1)$_{12}$} đạt $\text{RMSE}=15.12$, $\text{MAPE}=2.81\%$, $R^2=0.9626$ và Ljung-Box $p=0.9970$.
+
+\begin{table}[H]
+  \centering
+  \caption{So sánh 3 thế hệ mô hình trên tập Test của Dataset 02 (AirPassengers)}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|c|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Mô hình}} & \textcolor{white}{\textbf{AIC}} & \textcolor{white}{\textbf{BIC}} & \textcolor{white}{\textbf{MAE}} & \textcolor{white}{\textbf{RMSE}} & \textcolor{white}{\textbf{MAPE}} & \textcolor{white}{\textbf{$R^2$}} & \textcolor{white}{\textbf{LB $p$}} \\
+    \hline
+    ARIMA(1,1,1) & 1058.25 & 1066.45 & 85.25 & 97.50 & 21.29\% & -0.5600 & 0.0000 \\
+    \hline
+    ARIMA(2,1,1) & 1058.65 & 1069.59 & 60.53 & 82.62 & 12.90\% & -0.1200 & 0.0000 \\
+    \hline
+    SARIMA(1,1,3)$\times$(0,1,1)$_{12}$ & 639.62 & 654.35 & 19.43 & 24.85 & 4.31\% & 0.8988 & 0.4105 \\
+    \hline
+    Log-SARIMA(1,1,1)$\times$(0,1,1)$_{12}$ & -322.17 & -312.26 & 12.27 & 15.02 & 2.80\% & 0.9630 & 0.9959 \\
+    \hline
+    \textbf{Log-SARIMA(1,1,0)$\times$(0,1,1)$_{12}$} & \textbf{-327.47} & \textbf{-320.00} & \textbf{12.35} & \textbf{15.12} & \textbf{2.81\%} & \textbf{0.9626} & \textbf{0.9970} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{techbox}[Đối chiếu các ứng viên Log-SARIMA hàng đầu trên Dataset 02]
+Trong lưới 24 mô hình Log-SARIMA: \texttt{Log-SARIMA(0,1,0)x(1,1,1)\_12} có RMSE thấp nhất (14.66, $R^2=0.9648$) nhưng không đạt chuẩn Ljung-Box ($p=0.0353 < 0.05$); \texttt{Log-SARIMA(1,1,3)x(0,1,1)\_12} có MAE (12.02) và MAPE (2.79\%) thấp nhất nhưng có cảnh báo không hội tụ. Hai cấu hình vừa hội tụ vừa đạt chuẩn nhiễu trắng với độ chính xác tương đương nhau là \textbf{Log-SARIMA(1,1,1)$\times$(0,1,1)$_{12}$} ($\text{RMSE}=15.02$, $p_{\text{LB}}=0.9959$) và cấu hình tối giản hơn \textbf{Log-SARIMA(1,1,0)$\times$(0,1,1)$_{12}$} ($\text{RMSE}=15.12$, $\text{BIC}=-320.00$, $p_{\text{LB}}=0.9970$).
+\end{techbox}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/06_best_sarima_residuals.png}
+  \caption{Chẩn đoán phần dư của mô hình SARIMA(1,1,3)$\times$(0,1,1)$_{12}$ trên Dataset 02.}
+  \label{fig:lab02_d2_sarima_res}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/08_arima_vs_sarima.png}
+  \caption{So sánh dự báo giữa ARIMA và SARIMA trên Dataset 02.}
+  \label{fig:lab02_d2_comp1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/09_log_transformation.png}
+  \caption{Hiệu quả ổn định phương sai của phép biến đổi Logarit tự nhiên $\ln(Y_t)$ trên AirPassengers.}
+  \label{fig:lab02_d2_log}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/10_arima_vs_log_sarima_battle.png}
+  \caption{Đối chứng 3 thế hệ mô hình: ARIMA vs SARIMA vs Log-SARIMA trên tập Test AirPassengers.}
+  \label{fig:lab02_d2_battle}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab02/figures/dataset2/report/11_log_diagnostics_2x2.png}
+  \caption{Chẩn đoán phần dư $2\times 2$ của mô hình tối ưu Log-SARIMA(1,1,0)$\times$(0,1,1)$_{12}$ (Ljung-Box $p=0.997$).}
+  \label{fig:lab02_d2_log_diag}
+\end{figure}
+
+% ==============================================================================
+\subsection{Lưu ý phương pháp luận và Kết luận Lab 2}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Không so sánh chéo AIC/BIC giữa các nhóm thang đo khác nhau:} Giá trị Log-Likelihood của nhóm \texttt{log\_d1\_D1\_s12} tính trên biến $\ln(Y_t)$ nên cho AIC âm (VD: $-327.47$), không được so sánh trực tiếp với AIC dương của nhóm \texttt{original\_d1\_D1\_s12} ($639.62$) hay \texttt{original\_d1} ($1058.25$). Việc đánh giá liên nhóm phải dựa trên sai số tập Test quy về cùng thang đo gốc (MAE, RMSE, MAPE, $R^2$).
+  \item \textbf{Đánh đổi đa tiêu chí:} Cả hai bộ dữ liệu đều chứng minh mô hình mùa vụ (SARIMA) vượt trội hoàn toàn so với ARIMA thuần túy. Đặc biệt với chuỗi có phương sai giãn nở theo xu hướng như AirPassengers, phép biến đổi Log-SARIMA giúp giảm RMSE gần 40\% so với SARIMA thường (24.85 $\rightarrow$ 15.12) và đạt $R^2 = 0.9626$.
+\end{itemize}

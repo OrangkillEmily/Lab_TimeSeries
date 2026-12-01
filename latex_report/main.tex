@@ -1,0 +1,246 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==============================================================================
+% GÓI THƯ VIỆN & TIẾNG VIỆT (Biên dịch chuẩn trên Overleaf / pdfLaTeX)
+% ==============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{mathptmx}
+
+\usepackage[top=2.2cm, bottom=2.2cm, left=2.2cm, right=2.0cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage[colorlinks=true, linkcolor=uthblue, urlcolor=uthblue, citecolor=uthblue]{hyperref}
+
+% ==============================================================================
+% ĐƯỜNG DẪN ẢNH TƯƠNG ĐỐI (Chạy được trên mọi máy sau khi git pull / Overleaf)
+% ==============================================================================
+\graphicspath{{../}{./}}
+
+% ==============================================================================
+% BẢNG MÀU & STYLE ĐỒNG BỘ BÁO CÁO MẪU UTH
+% ==============================================================================
+\definecolor{uthblue}{HTML}{0B3D6B}
+\definecolor{uthlight}{HTML}{EAF2F8}
+\definecolor{codebg}{HTML}{F7F9FA}
+\definecolor{graytext}{HTML}{555555}
+
+\titleformat{\section}{\Large\bfseries\color{uthblue}}{\thesection}{0.8em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{uthblue}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{black}}{\thesubsubsection}{0.5em}{}
+
+\captionsetup{font=small, labelfont=bf, labelsep=colon}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\newtcolorbox{techbox}[1][Lưu ý kỹ thuật]{
+  colback=uthlight,
+  colframe=uthblue,
+  fonttitle=\bfseries\small,
+  title=#1,
+  boxrule=0.6pt,
+  arc=2pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{gray!30}
+}
+
+% Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{graytext} Time Series Laboratory Report -- Labs 1--4}
+\fancyhead[R]{\small\color{graytext} UTH -- Nhóm 1}
+\fancyfoot[L]{\small\color{graytext} BÁO CÁO THỰC HÀNH LAB 1--4}
+\fancyfoot[R]{\small\color{graytext} \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% ==============================================================================
+% BẮT ĐẦU TÀI LIỆU
+% ==============================================================================
+\begin{document}
+
+% ------------------------------------------------------------------------------
+% TRANG BÌA (7 THÀNH VIÊN NHÓM 1)
+% ------------------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  {\large\bfseries HO CHI MINH CITY UNIVERSITY OF TRANSPORT (UTH)\par}
+  \vspace{0.3cm}
+  \rule{\textwidth}{1.2pt}
+  \vspace{0.8cm}
+
+  {\large\bfseries MÔN HỌC: PHÂN TÍCH CHUỖI THỜI GIAN VÀ DỰ BÁO\par}
+  \vspace{0.3cm}
+  {\normalsize Giảng viên hướng dẫn: \textbf{Tiến sĩ Trần Thị Khánh Tiên}\par}
+
+  \vspace{1.6cm}
+  {\LARGE\bfseries\color{uthblue} TOPIC: LABORATORY REPORT\par}
+  \vspace{0.3cm}
+  {\Large\bfseries TIME SERIES ANALYSIS \& FORECASTING -- LABS 01--04\par}
+  \vspace{0.5cm}
+  {\large\bfseries NHÓM 1\par}
+
+  \vspace{1.3cm}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{|c|c|p{6.8cm}|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{No.}} &
+    \textcolor{white}{\textbf{Student ID}} &
+    \textcolor{white}{\textbf{Full Name}} &
+    \textcolor{white}{\textbf{Contribution}} \\
+    \hline
+    1 & 075306005389 & Trần Thị Hạnh Nguyên & 14.29\% \\ \hline
+    2 & 075206012943 & Huỳnh Anh Kiệt & 14.29\% \\ \hline
+    3 & 079206037500 & Nguyễn Anh Khôi & 14.29\% \\ \hline
+    4 & 079305039102 & Nguyễn Ngọc Khánh Linh & 14.29\% \\ \hline
+    5 & 075206020430 & Lý Phúc Lâm & 14.28\% \\ \hline
+    6 & 051306008787 & Nguyễn Phạm Hoàng Hoanh & 14.28\% \\ \hline
+    7 & 051305005482 & Nguyễn Phạm Bạch Dương & 14.28\% \\ \hline
+    \multicolumn{3}{|r|}{\textbf{Total}} & \textbf{100.00\%} \\ \hline
+  \end{tabular}
+  \renewcommand{\arraystretch}{1.0}
+
+  \vfill
+  {\normalsize Ho Chi Minh City, November 2026\par}
+\end{titlepage}
+
+% ------------------------------------------------------------------------------
+% MỤC LỤC, DANH MỤC HÌNH, DANH MỤC BẢNG
+% ------------------------------------------------------------------------------
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+\listoftables
+\newpage
+
+% ------------------------------------------------------------------------------
+% EXECUTIVE SUMMARY
+% ------------------------------------------------------------------------------
+\pagenumbering{arabic}
+\section*{Executive Summary}
+\addcontentsline{toc}{section}{Executive Summary}
+
+Báo cáo này tổng hợp toàn bộ bốn bài thực hành môn \textbf{Phân tích chuỗi thời gian và dự báo} trong repository \texttt{Lab\_TimeSeries}, đi từ khám phá cấu trúc, phân rã và làm sạch dữ liệu (Lab 01), kiểm định tính dừng và mô hình thống kê ARIMA/SARIMA (Lab 02), dự báo phụ tải điện bằng các mô hình Học máy tự cài đặt (Lab 03) đến dự báo chuỗi thời gian đa biến và đồ thị không gian--thời gian bằng Học sâu (Lab 04):
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Lab 1:} Khám phá dữ liệu (EDA), phân tích tự tương quan ACF/PACF (40 lags), kiểm chứng nhiễu trắng (1.000 điểm), phân rã Classical Multiplicative và STL, mô phỏng điền khuyết/phát hiện ngoại lai và trực quan hóa mùa vụ trên bộ \texttt{AirPassengers.csv}.
+  \item \textbf{Lab 2:} Kiểm định tính dừng ADF, nhận diện bậc qua ACF/PACF và đối chứng các thế hệ ARIMA, SARIMA và Log-SARIMA trên \texttt{Monthly Retail Sales.csv} và \texttt{AirPassengers.csv}.
+  \item \textbf{Lab 3:} Trích xuất 22 đặc trưng độ trễ/trượt/lịch, kiểm định 5-Fold Walk-Forward CV và dự báo phụ tải điện theo giờ \texttt{AEP\_hourly.csv} (121.296 quan sát) bằng 5 mô hình tự cài đặt (Naive, Linear Regression, CART, Random Forest, XGBoost-style) kèm dự báo đệ quy 24 giờ.
+  \item \textbf{Lab 4:} Dự báo chuỗi thời gian đa biến (VAR, XGBoost, Residual LSTM) kết hợp nghiên cứu loại bỏ đặc trưng thời tiết (Weather Ablation) trên \texttt{electricity\_load.csv}, cùng dự báo đồ thị không gian--thời gian đa tầm nhìn (DCRNN vs Multi-Horizon TCN/LSTM) trên \texttt{pems-bay.h5}.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Tổng hợp phạm vi kỹ thuật và kết quả chính của Labs 1--4}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{|l|X|X|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Hạng mục}} &
+    \textcolor{white}{\textbf{Phạm vi}} &
+    \textcolor{white}{\textbf{Kết quả \& Kiểm chứng}} \\
+    \hline
+    Lab 1 & \texttt{AirPassengers.csv} (144 tháng, 1949--1960); EDA, ACF/PACF, White Noise, STL/Classical, Imputation \& Outlier. & $F_T=0.9957$, $F_S=0.972$; Time Interpolation vượt Forward-fill (MAE 19.41 vs 38.09); STL-Log-MAD đạt F1 = 1.0; 15 biểu đồ. \\
+    \hline
+    Lab 2 & \texttt{Monthly Retail Sales.csv} (204 tháng) \& \texttt{AirPassengers.csv} (144 tháng); ADF, ACF/PACF, ARIMA/SARIMA/Log-SARIMA. & Dataset 1: SARIMA(0,1,1)$\times$(0,1,1)$_{12}$ (RMSE 1.84, $R^2$ 0.8012, LB $p=0.1053$); Dataset 2: Log-SARIMA(1,1,0)$\times$(0,1,1)$_{12}$ (RMSE 15.12, MAPE 2.81\%, $R^2$ 0.9626, LB $p=0.997$). \\
+    \hline
+    Lab 3 & \texttt{AEP\_hourly.csv} (121.296 giờ); 22 đặc trưng, 5-Fold Walk-Forward CV, 5 mô hình tự cài đặt, dự báo đệ quy 24h. & Champion: \textbf{Linear Regression} (CV RMSE 277.59 MW, Val RMSE 246.14 MW, Test RMSE 228.49 MW, MAPE 1.17\%, $R^2=0.9915$); 19 biểu đồ trực quan. \\
+    \hline
+    Lab 4 & \texttt{electricity\_load.csv} (35.065 giờ, 4 biến) \& \texttt{pems-bay.h5} (207 cảm biến $\times$ 8.640 bước); VAR, XGBoost, LSTM, DCRNN/TCN. & Điện năng: XGBoost dẫn đầu Hold-out (RMSE 6.320,97 kW, $R^2=0.9948$), LSTM hưởng lợi +12.23\% từ thời tiết; PEMS-BAY: DCRNN vượt trội mọi tầm nhìn (MAE TB 1.7955 mph). \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\newpage
+
+% ------------------------------------------------------------------------------
+% CÁC CHƯƠNG NỘI DUNG
+% ------------------------------------------------------------------------------
+\input{chapters/lab01}
+\input{chapters/lab02}
+\input{chapters/lab03}
+\input{chapters/lab04}
+
+% ------------------------------------------------------------------------------
+% KẾT LUẬN CHUNG
+% ------------------------------------------------------------------------------
+\newpage
+\section{Kết luận chung}
+Bốn bài thực hành trong repository \texttt{Lab\_TimeSeries} tạo thành một lộ trình hoàn chỉnh từ phân tích cấu trúc chuỗi thời gian đơn biến đến dự báo đa biến và đồ thị không gian -- thời gian bằng Học sâu:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Lab 1} thiết lập nền tảng kiểm định cấu trúc chuỗi trên \texttt{AirPassengers.csv}, khẳng định tính mùa vụ nhân ($F_T=0.9957$, $F_S=0.972$, $r_{\text{mean-std}}=0.9591$) và chứng minh hiệu quả vượt trội của \textit{Time Interpolation} (MAE 19,41) cùng \textit{STL Log Robust MAD} (F1 = 1,0).
+  \item \textbf{Lab 2} chuẩn hóa quy trình Box--Jenkins chống rò rỉ dữ liệu: \texttt{SARIMA(0,1,1)x(0,1,1)\_12} đạt $R^2=0.8012$ trên \textit{Monthly Retail Sales}, và \texttt{Log-SARIMA(1,1,0)x(0,1,1)\_12} giảm gần 40\% RMSE so với SARIMA thường trên \textit{AirPassengers} (RMSE 15,12; MAPE 2,81\%; $R^2=0.9626$; Ljung-Box $p=0.997$).
+  \item \textbf{Lab 3} triển khai 5 mô hình Học máy tự cài đặt với 22 đặc trưng và 5-Fold Walk-Forward CV trên 121.296 giờ phụ tải \texttt{AEP\_hourly.csv}; \textbf{Linear Regression} đạt Champion (Test RMSE 228,49 MW, MAPE 1,17\%, $R^2=0.9915$).
+  \item \textbf{Lab 4} chứng minh sức mạnh bổ trợ giữa các họ mô hình: \textbf{XGBoost} dẫn đầu Hold-out đa biến (RMSE 6.320,97 kW, $R^2=0.9948$), \textbf{VAR(24)} ổn định nhất trên 5-Fold CV, \textbf{Residual LSTM} khai thác tốt nhất biến thời tiết (+12,23\% RMSE), và \textbf{DCRNN} vượt trội cả TCN lẫn LSTM trên mạng lưới 207 cảm biến giao thông \texttt{PEMS-BAY} ở cả 3 tầm nhìn 15, 30 và 60 phút.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+% TÀI LIỆU THAM KHẢO
+% ------------------------------------------------------------------------------
+\newpage
+\section*{Tài liệu tham khảo và Chuẩn kỹ thuật}
+\addcontentsline{toc}{section}{Tài liệu tham khảo và Chuẩn kỹ thuật}
+\begin{enumerate}[leftmargin=1.8em]
+  \item Hyndman, R. J., \& Athanasopoulos, G. (2021): \textit{Forecasting: Principles and Practice} (3rd ed.), OTexts -- Phân rã STL, độ mạnh xu hướng $F_T$ và mùa vụ $F_S$.
+  \item Box, G. E. P., Jenkins, G. M., Reinsel, G. C., \& Ljung, G. M. (2015): \textit{Time Series Analysis: Forecasting and Control} (5th ed.), Wiley.
+  \item Cleveland, R. B., Cleveland, W. S., McRae, J. E., \& Terpenning, I. (1990): STL: A Seasonal-Trend Decomposition Procedure Based on Loess, \textit{Journal of Official Statistics}, 6(1), 3--73.
+  \item Li, Y., Yu, R., Shahabi, C., \& Liu, Y. (2018): Diffusion Convolutional Recurrent Neural Network: Data-Driven Traffic Forecasting, \textit{ICLR 2018}.
+  \item Tài liệu thư viện mã nguồn mở: NumPy, Pandas, Statsmodels, SciPy, Scikit-learn, XGBoost, PyTorch và Matplotlib.
+\end{enumerate}
+
+% ------------------------------------------------------------------------------
+% PHỤ LỤC
+% ------------------------------------------------------------------------------
+\newpage
+\appendix
+\section{Ánh xạ Kiến trúc Mã nguồn và Kiểm thử Toàn dự án}
+\begin{table}[H]
+  \centering
+  \caption{Danh mục module mã nguồn (\texttt{src/}), kịch bản (\texttt{script/}) và kiểm thử (\texttt{tests/})}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{|l|X|X|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Phân hệ}} & \textcolor{white}{\textbf{Module lõi (\texttt{src/})}} & \textcolor{white}{\textbf{Scripts \& Kiểm thử (\texttt{script/}, \texttt{tests/})}} \\
+    \hline
+    Dùng chung & \texttt{src/common/data\_loader.py} & \texttt{config.yaml}, \texttt{script/run\_lab.py} \\
+    \hline
+    Lab 01 & \texttt{data\_loader}, \texttt{eda}, \texttt{decomposition}, \texttt{quality}, \texttt{visualize}, \texttt{pipeline}, \texttt{report} & \texttt{script/lab01/run\_lab01.py}; 4 tệp kiểm thử trong \texttt{tests/lab01/} \\
+    \hline
+    Lab 02 & \texttt{stats}, \texttt{acf\_pacf\_analysis}, \texttt{modeling}, \texttt{model\_summary}, \texttt{lab02\_models/} (AR/MA/ARIMA/SARIMA) & \texttt{script/lab02/run\_lab02\_experiments.py}; 2 tệp kiểm thử trong \texttt{tests/lab02/} \\
+    \hline
+    Lab 03 & \texttt{data}, \texttt{features}, \texttt{cv}, \texttt{metrics}, \texttt{pipeline}, \texttt{lab03\_models/} (Naive, Linear, CART, RF, XGBoost-scratch) & \texttt{script/lab03/run\_lab03.py}; \texttt{tests/lab03/test\_lab03.py} \\
+    \hline
+    Lab 04 & \texttt{data\_loader}, \texttt{eda}, \texttt{preprocess}, \texttt{model}, \texttt{train}, \texttt{evaluate}, \texttt{visualize}, \texttt{model\_summary} & \texttt{script/lab04/run\_lab04.py}; 5 tệp kiểm thử trong \texttt{tests/lab04/} \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\end{document}

@@ -1,0 +1,199 @@
+\section{Lab 3: Dự báo Phụ tải Điện bằng các Mô hình Học máy Tự cài đặt}
+
+Lab 3 giải quyết bài toán dự báo chuỗi thời gian tần suất cao (theo giờ) trên bộ dữ liệu phụ tải điện \texttt{AEP\_hourly.csv} (Run ID: \texttt{report\_fix\_20261127}). Quy trình thực hiện khép kín theo kiến trúc: \textbf{Nạp dữ liệu $\rightarrow$ Làm sạch $\rightarrow$ EDA $\rightarrow$ Feature Engineering (22 đặc trưng) $\rightarrow$ Chia Train/Validation/Test (70/15/15) $\rightarrow$ 5-Fold Walk-Forward CV $\rightarrow$ Huấn luyện 5 mô hình tự cài đặt $\rightarrow$ Chọn Champion $\rightarrow$ Đánh giá Test $\rightarrow$ Dự báo đệ quy 24 giờ}.
+
+\subsection{Dữ liệu, Thiết kế Đặc trưng và Cấu hình Thực nghiệm}
+Sau bước làm sạch, bộ dữ liệu gồm \textbf{121.296 quan sát} theo giờ (\texttt{freq = "h"}, cột mục tiêu \texttt{AEP\_MW}). Dữ liệu được chia tuần tự không xáo trộn (\texttt{shuffle=False}) theo tỷ lệ 70\% Train / 15\% Validation / 15\% Test nhằm ngăn chặn hoàn toàn rò rỉ thông tin tương lai.
+
+\begin{table}[H]
+  \centering
+  \caption{Cấu hình đặc trưng, phân chia dữ liệu và siêu tham số mô hình trong Lab 3}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{|l|X|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Thành phần}} & \textcolor{white}{\textbf{Thông số thực nghiệm (\texttt{config.yaml} \& \texttt{Lab03\_Report.md})}} \\
+    \hline
+    Dữ liệu nguồn & \texttt{data/raw/AEP\_hourly.csv} (121.296 quan sát sau làm sạch; \texttt{Datetime}, \texttt{AEP\_MW}) \\
+    \hline
+    Phân chia \& Kiểm định & Train 70\% / Validation 15\% / Test 15\% (\texttt{shuffle=False}); 5-Fold Walk-Forward CV (\texttt{gap=0}) \\
+    \hline
+    22 đặc trưng đầu vào & \textbf{Lag:} \texttt{[1, 2, 3, 6, 12, 24, 48, 168]}; \textbf{Rolling mean/std:} cửa sổ \texttt{[6, 12, 24, 168]}; \textbf{Calendar:} đặc trưng lịch (\texttt{include\_calendar=true}) \\
+    \hline
+    Các mô hình tự cài đặt (\texttt{src/lab03/lab03\_models/}) & Naive Last-Value; Linear Regression (\texttt{ridge=1e-8}); CART (\texttt{max\_depth=8}); Random Forest (\texttt{n\_estimators=24}, \texttt{max\_depth=7}); XGBoost-style (\texttt{n\_estimators=28}, \texttt{lr=0.06}, \texttt{max\_depth=3}) \\
+    \hline
+    Dự báo tương lai & Dự báo đệ quy (Recursive Forecasting) chân trời 24 giờ tiếp theo \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Khám phá Dữ liệu (EDA) và Phân tích Tính mùa vụ Đa tầng}
+Chuỗi phụ tải điện AEP thể hiện rõ tính mùa vụ đa tầng: chu kỳ ngày (24 giờ), chu kỳ tuần (168 giờ -- khác biệt rõ giữa ngày làm việc và cuối tuần) và chu kỳ năm (cao điểm mùa hè và mùa đông). Bộ 10 hình đầu tiên từ Notebook trực quan hóa toàn diện phân phối, mùa vụ, ACF/PACF, sơ đồ chia tập và tương quan đặc trưng độ trễ.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab03/figures/notebook_visual_exploration/01_hourly_series_overview.png}
+  \caption{Toàn cảnh chuỗi phụ tải điện theo giờ AEP (121.296 quan sát).}
+  \label{fig:lab03_01}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/02_distribution_histogram.png}
+  \caption{Phân phối tần suất giá trị phụ tải điện \texttt{AEP\_MW}.}
+  \label{fig:lab03_02}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/03_avg_load_by_hour.png}
+  \caption{Phụ tải điện trung bình theo từng giờ trong ngày (chu kỳ 24 giờ).}
+  \label{fig:lab03_03}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/04_avg_load_by_weekday.png}
+  \caption{Phụ tải điện trung bình theo các thứ trong tuần.}
+  \label{fig:lab03_04}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/05_heatmap_weekday_hour.png}
+  \caption{Bản đồ nhiệt phụ tải điện theo Thứ trong tuần $\times$ Giờ trong ngày.}
+  \label{fig:lab03_05}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/06_monthly_seasonality_boxplot.png}
+  \caption{Biểu đồ hộp (Boxplot) thể hiện tính mùa vụ theo tháng trong năm.}
+  \label{fig:lab03_06}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/07_acf_plot.png}
+  \caption{Hàm tự tương quan (ACF) của chuỗi phụ tải điện AEP.}
+  \label{fig:lab03_07}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/08_pacf_plot.png}
+  \caption{Hàm tự tương quan riêng phần (PACF) của chuỗi phụ tải điện AEP.}
+  \label{fig:lab03_08}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/09_train_val_test_split.png}
+  \caption{Sơ đồ phân chia tập Train (70\%), Validation (15\%) và Test (15\%) theo thời gian.}
+  \label{fig:lab03_09}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/10_lag_correlation.png}
+  \caption{Tương quan giữa biến mục tiêu và các đặc trưng độ trễ (Lag Features).}
+  \label{fig:lab03_10}
+\end{figure}
+
+\subsection{Kết quả 5-Fold Walk-Forward Cross-Validation và Đánh giá Tập Test}
+Toàn bộ 5 mô hình được đánh giá qua 5-Fold Walk-Forward CV và lựa chọn Champion dựa trên Validation RMSE. \textbf{Linear Regression} đạt hiệu năng vượt trội trên cả 3 giai đoạn: CV RMSE trung bình \textbf{277.59 MW} ($\text{std}=29.94$, dao động $257.11$--$328.91$ MW), Validation RMSE \textbf{246.14 MW} và Test RMSE \textbf{228.49 MW} ($\text{MAPE}=1.17\%$, $R^2=0.9915$) với thời gian huấn luyện chỉ \textbf{0.09 giây}.
+
+\begin{table}[H]
+  \centering
+  \caption{Bảng tổng hợp hiệu năng 5 mô hình trên Walk-Forward CV, Validation và Test (Lab 3)}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|c|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Mô hình}} & \textcolor{white}{\textbf{CV RMSE}} & \textcolor{white}{\textbf{Val RMSE}} & \textcolor{white}{\textbf{Test MAE}} & \textcolor{white}{\textbf{Test RMSE}} & \textcolor{white}{\textbf{MAPE (\%)}} & \textcolor{white}{\textbf{Test $R^2$}} & \textcolor{white}{\textbf{Fit (s)}} \\
+    \hline
+    Naive Last-Value & 575.93 & 534.45 & 417.33 & 534.75 & 2.85 & 0.9537 & 0.00 \\
+    \hline
+    \textbf{Linear Regression} & \textbf{277.59} & \textbf{246.14} & \textbf{171.91} & \textbf{228.49} & \textbf{1.17} & \textbf{0.9915} & \textbf{0.09} \\
+    \hline
+    CART & 337.36 & 322.51 & 244.09 & 316.21 & 1.66 & 0.9838 & 5.57 \\
+    \hline
+    Random Forest & 498.42 & 493.90 & 365.59 & 460.14 & 2.53 & 0.9657 & 10.19 \\
+    \hline
+    XGBoost-style & 775.68 & 777.45 & 576.03 & 726.13 & 4.15 & 0.9147 & 0.94 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/11_cv_rmse_by_fold.png}
+  \caption{Diễn biến chỉ số RMSE của 5 mô hình qua từng fold trong 5-Fold Walk-Forward CV.}
+  \label{fig:lab03_11}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/12_cv_rmse_boxplot.png}
+  \caption{Phân phối độ ổn định của RMSE qua các fold CV giữa 5 mô hình.}
+  \label{fig:lab03_12}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/13_validation_rmse_comparison.png}
+  \caption{So sánh Validation RMSE để lựa chọn mô hình Champion (Linear Regression).}
+  \label{fig:lab03_13}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/14_test_metric_comparison.png}
+  \caption{So sánh tổng hợp các chỉ số đánh giá (MAE, RMSE, MAPE, $R^2$) trên tập Test.}
+  \label{fig:lab03_14}
+\end{figure}
+
+\subsection{Phân tích Dự báo, Chẩn đoán Phần dư và Dự báo Đệ quy 24 giờ}
+Trên tập Test, mô hình Champion \textbf{Linear Regression} bám sát đường thực tế với $\text{sMAPE} = 1.17\%$ và phần dư tập trung quanh 0. Ở bước dự báo đệ quy 24 giờ tiếp theo (từ \texttt{2018-08-03 01:00:00} đến \texttt{2018-08-04 00:00:00}), phụ tải dự báo dao động hợp lý theo nhịp sinh học trong ngày: đạt đáy vào lúc 05:00 (\textbf{12.304,68 MW}), đạt đỉnh buổi chiều (\textbf{17.453,90 MW}) và trung bình 24 giờ đạt \textbf{15.330,09 MW}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab03/figures/notebook_visual_exploration/15_test_forecast_overlay.png}
+  \caption{So sánh đường dự báo và giá trị thực tế (Forecast Overlay) trên tập Test.}
+  \label{fig:lab03_15}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/16_residual_over_time.png}
+  \caption{Biến thiên phần dư dự báo theo thời gian trên tập Test.}
+  \label{fig:lab03_16}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/17_residual_distribution.png}
+  \caption{Phân phối xác suất của phần dư trên tập Test.}
+  \label{fig:lab03_17}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab03/figures/notebook_visual_exploration/18_feature_importance.png}
+  \caption{Mức độ quan trọng của các đặc trưng đầu vào (Feature Importance).}
+  \label{fig:lab03_18}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab03/figures/notebook_visual_exploration/19_future_24h_forecast.png}
+  \caption{Kết quả dự báo đệ quy 24 giờ tương lai từ \texttt{2018-08-03 01:00} đến \texttt{2018-08-04 00:00}.}
+  \label{fig:lab03_19}
+\end{figure}
+
+\subsection{Thảo luận và Kết luận Lab 3}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Vì sao Linear Regression vượt trội nhóm cây tự cài đặt:} Chuỗi phụ tải điện theo giờ có quan hệ tự hồi quy tuyến tính rất mạnh với các độ trễ ngắn hạn (\texttt{lag\_1}, \texttt{lag\_24}, \texttt{lag\_168}). Trong khi đó, các mô hình cây tự cài đặt từ đầu (CART, Random Forest, XGBoost-style) bị giới hạn độ sâu (\texttt{max\_depth=3..8}), số cây (\texttt{24..28}), số ngưỡng cắt (\texttt{max\_bins=16}) và giới hạn số dòng huấn luyện (\texttt{15.000--18.000} dòng) để đảm bảo tốc độ chạy thuần Python/NumPy, dẫn đến hiện tượng underfitting trên chuỗi liên tục (XGBoost-style có Test RMSE 726.13 MW).
+  \item \textbf{Đánh đổi khi mở rộng đặc trưng Lag:} Bổ sung các độ trễ dài (24h, 48h, 168h) giúp nắm bắt tốt chu kỳ ngày và tuần, nhưng cũng làm tăng đa cộng tuyến giữa các biến trễ (được kiểm soát bằng tham số \texttt{ridge=1e-8} trong Linear Regression).
+  \item \textbf{Định hướng nâng cấp cho Lab 4:} Các mô hình Gradient Boosting tối ưu (thư viện XGBoost chuẩn) và Học sâu (LSTM, DCRNN) sẽ phát huy tối đa thế mạnh khi kết hợp thêm các biến ngoại sinh phi tuyến như nhiệt độ, độ ẩm, tốc độ gió hoặc cấu trúc đồ thị không gian.
+\end{itemize}

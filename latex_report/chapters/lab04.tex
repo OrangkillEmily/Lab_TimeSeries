@@ -1,0 +1,254 @@
+\section{Lab 4: Dự báo Chuỗi Thời gian Đa biến và Đồ thị Không gian -- Thời gian}
+
+Lab 4 mở rộng bài toán dự báo chuỗi thời gian sang hai bài toán trọng tâm ở quy mô công nghiệp:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Dự báo chuỗi thời gian đa biến (\texttt{electricity\_load.csv}):} Dự báo phụ tải điện theo giờ kết hợp 3 biến khí tượng ngoại sinh (\texttt{temperature}, \texttt{humidity}, \texttt{wind\_speed}), đối chứng 3 kiến trúc đại diện cho Kinh tế lượng (\textbf{VAR}), Học máy (\textbf{XGBoost}) và Học sâu (\textbf{Residual LSTM}), kèm kiểm định 5-Fold CV, Walk-Forward 168 giờ và nghiên cứu loại bỏ đặc trưng thời tiết (Weather Ablation).
+  \item \textbf{Dự báo đồ thị không gian -- thời gian nâng cao (\texttt{pems-bay.h5}):} Dự báo tốc độ giao thông đa tầm nhìn (15 phút, 30 phút, 60 phút) trên mạng lưới 207 trạm cảm biến cao tốc PEMS-BAY, đối chứng \textbf{DCRNN (Graph Diffusion + GRU)} với \textbf{Multi-Horizon TCN} và \textbf{Multi-Horizon LSTM}.
+\end{enumerate}
+
+\subsection{Môi trường Phần cứng, Dữ liệu và Khám phá Đa biến (EDA)}
+Toàn bộ thực nghiệm Học sâu và XGBoost được tăng tốc trên GPU \textbf{NVIDIA GeForce RTX 3050 6GB Laptop GPU} (CUDA, bật AMP FP16), với tổng thời gian chạy toàn pipeline là \textbf{445,34 giây}.
+
+\begin{table}[H]
+  \centering
+  \caption{Thống kê mô tả 4 biến trong bộ dữ liệu \texttt{electricity\_load.csv} (35.065 quan sát, 0 Missing)}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|c|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Biến}} & \textcolor{white}{\textbf{Mean}} & \textcolor{white}{\textbf{Std}} & \textcolor{white}{\textbf{Min}} & \textcolor{white}{\textbf{Median}} & \textcolor{white}{\textbf{Max}} & \textcolor{white}{\textbf{Skew}} & \textcolor{white}{\textbf{Pearson $r$ (Load)}} \\
+    \hline
+    \texttt{load} (kW) & 238.118,60 & 83.328,33 & 459,43 & 243.198,81 & 503.836,81 & 0.2731 & 1.0000 \\
+    \hline
+    \texttt{temperature} ($^\circ$C) & 18,59 & 8,25 & 4,50 & 17,75 & 38,50 & 0.2554 & +0.8853 \\
+    \hline
+    \texttt{humidity} (\%) & 66,85 & 14,62 & 28,36 & 66,87 & 96,00 & -0.1280 & \textbf{-0.9224} \\
+    \hline
+    \texttt{wind\_speed} & 4,99 & 1,17 & 1,01 & 5,00 & 10,01 & 0.0054 & -0.3096 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Phân tích EDA ghi nhận: phụ tải điện đạt đỉnh trung bình vào \textbf{18:00} (313.935,97 kW) và đạt đáy vào \textbf{04:00} (129.975,99 kW). Biến khí tượng tương quan mạnh nhất với phụ tải là \textbf{độ ẩm (\texttt{humidity})} ($r = -0.9224$, Spearman $\rho = -0.9208$), theo sát là \textbf{nhiệt độ (\texttt{temperature})} ($r = +0.8853$, $\rho = +0.8717$).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{reports/lab04/figures/multivariate_overview.png}
+  \caption{Tổng quan chuỗi thời gian đa biến gồm phụ tải điện và 3 biến thời tiết.}
+  \label{fig:lab04_multi_overview}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/correlation_heatmap.png}
+  \caption{Ma trận tương quan giữa phụ tải điện và các biến khí tượng ngoại sinh.}
+  \label{fig:lab04_corr}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/weather_vs_load_joint.png}
+  \caption{Quan hệ phi tuyến giữa nhiệt độ, độ ẩm, tốc độ gió và phụ tải điện.}
+  \label{fig:lab04_weather_joint}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/seasonal_decomposition.png}
+  \caption{Phân rã mùa vụ của chuỗi phụ tải điện đa biến.}
+  \label{fig:lab04_decomp}
+\end{figure}
+
+\subsection{Kiểm định Tính dừng ADF Đa biến và Phân chia Dữ liệu}
+Dữ liệu được chia tuần tự không xáo trộn (\texttt{shuffle=False}) theo tỷ lệ 70\% Train / 15\% Validation / 15\% Test và chuẩn hóa \texttt{StandardScaler} chỉ khớp trên tập Train (\texttt{fit\_on\_train\_only=true}). Kiểm định ADF trên chuỗi gốc cho thấy 3/4 biến không dừng (\texttt{load}, \texttt{temperature}, \texttt{humidity}); sau khi lấy sai phân bậc 1 ($d=1$), toàn bộ 4 biến đều đạt tính dừng tuyệt đối ($p = 0.0000$).
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả kiểm định ADF trước và sau sai phân bậc 1 ($d=1$) cho 4 biến}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|l|c|c|l|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Biến}} & \textcolor{white}{\textbf{ADF (Raw)}} & \textcolor{white}{\textbf{$p$ (Raw)}} & \textcolor{white}{\textbf{Kết luận Raw}} & \textcolor{white}{\textbf{ADF ($d=1$)}} & \textcolor{white}{\textbf{$p$ ($d=1$)}} & \textcolor{white}{\textbf{Kết luận $d=1$}} \\
+    \hline
+    \texttt{load} & -2.8161 & 0.0560 & Không dừng & -29.9928 & 0.0000 & \textbf{Dừng} \\
+    \hline
+    \texttt{temperature} & -2.0663 & 0.2583 & Không dừng & -34.5548 & 0.0000 & \textbf{Dừng} \\
+    \hline
+    \texttt{humidity} & -2.5623 & 0.1010 & Không dừng & -45.1783 & 0.0000 & \textbf{Dừng} \\
+    \hline
+    \texttt{wind\_speed} & -6.5418 & 0.0000 & Dừng & -41.6275 & 0.0000 & \textbf{Dừng} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/stationarity_adf_comparison.png}
+  \caption{So sánh thống kê kiểm định ADF của 4 biến trước và sau sai phân bậc 1.}
+  \label{fig:lab04_adf}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/chronological_split_diagram.png}
+  \caption{Sơ đồ phân chia tập Train (70\%), Validation (15\%) và Test (15\%) theo thời gian.}
+  \label{fig:lab04_split}
+\end{figure}
+
+\subsection{Kết quả Thực nghiệm Đa biến: VAR vs XGBoost vs Residual LSTM}
+Ba mô hình được cấu hình theo \texttt{config.yaml}: \textbf{VAR(24)} (chọn bậc theo AIC, CPU), \textbf{XGBoost} (106 đặc trưng, \texttt{best\_iteration = 358}, CUDA) và \textbf{Stacked 2-Layer Residual LSTM} (\texttt{hidden\_dims=[64, 32]}, 30.589 tham số, \texttt{best\_epoch = 27/30}, CUDA).
+
+\begin{table}[H]
+  \centering
+  \caption{So sánh hiệu năng trên Hold-out Test, 5-Fold CV và Walk-Forward 168 giờ (Lab 4)}
+  \renewcommand{\arraystretch}{1.2}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|l|c|c|c|c|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Mô hình}} & \textcolor{white}{\textbf{Test RMSE}} & \textcolor{white}{\textbf{Test MAE}} & \textcolor{white}{\textbf{MAPE (\%)}} & \textcolor{white}{\textbf{Test $R^2$}} & \textcolor{white}{\textbf{5-Fold CV RMSE}} & \textcolor{white}{\textbf{WF 168h RMSE}} & \textcolor{white}{\textbf{Train (s)}} \\
+    \hline
+    \textbf{XGBoost} & \textbf{6.320,97} & \textbf{4.273,05} & \textbf{1.87} & \textbf{0.9948} & 10.235,15 $\pm$ 5.097,38 & 5.356,26 & 5.40 \\
+    \hline
+    VAR(24) & 7.122,36 & 4.576,49 & 2.00 & 0.9935 & \textbf{7.004,77 $\pm$ 1.204,93} & \textbf{5.282,87} & \textbf{3.18} \\
+    \hline
+    Residual LSTM & 7.261,76 & 5.086,94 & 2.29 & 0.9932 & 9.098,47 $\pm$ 2.480,59 & 6.085,37 & 95.66 \\
+    \hline
+  \end{tabular}%
+  }
+\end{table}
+
+\subsubsection{Nghiên cứu Loại bỏ Đặc trưng Thời tiết (Weather Ablation)}
+Thí nghiệm so sánh trực tiếp hiệu năng khi có và không có 3 biến khí tượng cho thấy sự khác biệt rõ rệt giữa các họ mô hình (Bảng~\ref{tab:lab04_ablation}): \textbf{Residual LSTM} hưởng lợi lớn nhất từ biến thời tiết (giảm \textbf{+12.23\%} RMSE và \textbf{+12.04\%} MAPE), trong khi VAR và XGBoost gần như bão hòa nhờ chuỗi 24 độ trễ tự hồi quy của phụ tải.
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả nghiên cứu loại bỏ đặc trưng thời tiết (Weather Ablation)}
+  \label{tab:lab04_ablation}
+  \renewcommand{\arraystretch}{1.2}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|l|c|c|c|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Mô hình}} & \textcolor{white}{\textbf{RMSE (Có TT)}} & \textcolor{white}{\textbf{RMSE (Không TT)}} & \textcolor{white}{\textbf{Cải thiện RMSE}} & \textcolor{white}{\textbf{MAPE (Có TT)}} & \textcolor{white}{\textbf{MAPE (Không TT)}} & \textcolor{white}{\textbf{Cải thiện MAPE}} \\
+    \hline
+    VAR(24) & 7.122,36 & 7.120,99 & -0.02\% & 2.0010\% & 1.9958\% & -0.26\% \\
+    \hline
+    XGBoost & 6.320,97 & 6.285,65 & -0.56\% & 1.8683\% & 1.8571\% & -0.60\% \\
+    \hline
+    \textbf{Residual LSTM} & \textbf{7.261,76} & \textbf{8.273,93} & \textbf{+12.23\%} & \textbf{2.2904\%} & \textbf{2.6038\%} & \textbf{+12.04\%} \\
+    \hline
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/Metric_Comparison_Bars.png}
+  \caption{So sánh các chỉ số đánh giá giữa VAR, XGBoost và Residual LSTM trên tập Hold-out Test.}
+  \label{fig:lab04_metrics_bar}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/Forecast_Overlay_168h.png}
+  \caption{Đối chiếu đường dự báo 168 giờ (1 tuần) của VAR, XGBoost và LSTM so với thực tế.}
+  \label{fig:lab04_overlay}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/Walk_Forward_Trajectory.png}
+  \caption{Quỹ đạo dự báo cuốn chiếu (Walk-Forward) trên chân trời 168 giờ.}
+  \label{fig:lab04_wf}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab04/figures/Feature_Ablation_Impact.png}
+  \caption{Tác động của các biến thời tiết trong thí nghiệm Weather Ablation.}
+  \label{fig:lab04_ablation}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{reports/lab04/figures/XGBoost_Feature_Importance.png}
+  \caption{Xếp hạng mức độ quan trọng đặc trưng (Gain) của mô hình XGBoost.}
+  \label{fig:lab04_xgb_imp}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/training_loss_curves.png}
+  \caption{Đường cong hội tụ Train/Validation Loss của Residual LSTM (Best Epoch = 27/30, không overfitting).}
+  \label{fig:lab04_loss}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/Residual_Diagnostics.png}
+  \caption{Chẩn đoán phần dư dự báo của 3 mô hình trên tập Test.}
+  \label{fig:lab04_resid}
+\end{figure}
+
+\subsection{Bài tập Nâng cao: Dự báo Không gian -- Thời gian trên PEMS-BAY}
+Bộ dữ liệu giao thông \texttt{pems-bay.h5} gồm \textbf{207 trạm cảm biến} $\times$ \textbf{8.640 bước 5 phút} (01/01/2017 -- 30/01/2017; tốc độ trung bình 62,46 mph, std 9,75 mph), kết hợp ma trận đồ thị kề \texttt{adj\_mx\_bay.pkl} ($207 \times 207$, 1.238 cạnh có hướng, độ thưa 97,11\%). Mô hình \textbf{DCRNN (Graph Diffusion + GRU)} (21.290 tham số, 12 epochs, 76,57 giây) được đối chứng với \textbf{Multi-Horizon LSTM} (110.292 tham số, 10,10 giây) và \textbf{Multi-Horizon TCN} (3.370 tham số, 16,64 giây) trên 3 tầm nhìn dự báo.
+
+\begin{table}[H]
+  \centering
+  \caption{Benchmark đa tầm nhìn (15, 30, 60 phút) trên bộ dữ liệu giao thông PEMS-BAY}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{|l|c|c|c|c|c|}
+    \hline
+    \rowcolor{uthblue}
+    \textcolor{white}{\textbf{Mô hình}} & \textcolor{white}{\textbf{Tầm nhìn}} & \textcolor{white}{\textbf{MAE (mph)}} & \textcolor{white}{\textbf{RMSE (mph)}} & \textcolor{white}{\textbf{MAPE (\%)}} & \textcolor{white}{\textbf{$R^2$}} \\
+    \hline
+    \multirow{4}{*}{\textbf{DCRNN (Graph Diffusion + GRU)}} & 15 phút ($t+3$) & \textbf{1.3042} & \textbf{2.7660} & \textbf{2.6945} & \textbf{0.9194} \\
+    & 30 phút ($t+6$) & \textbf{1.7431} & \textbf{3.9344} & \textbf{3.9328} & \textbf{0.8369} \\
+    & 60 phút ($t+12$) & \textbf{2.3391} & \textbf{5.3170} & \textbf{5.7632} & \textbf{0.7023} \\
+    & \textit{Trung bình} & \textbf{1.7955} & \textbf{4.0058} & \textbf{4.1302} & \textbf{0.8195} \\
+    \hline
+    \multirow{4}{*}{Multi-Horizon LSTM (Temporal Only)} & 15 phút ($t+3$) & 1.4212 & 2.9567 & 2.8873 & 0.9079 \\
+    & 30 phút ($t+6$) & 1.9185 & 4.1342 & 4.1057 & 0.8200 \\
+    & 60 phút ($t+12$) & 2.6231 & 5.3677 & 5.8884 & 0.6966 \\
+    & \textit{Trung bình} & 1.9876 & 4.1529 & 4.2938 & 0.8082 \\
+    \hline
+    \multirow{4}{*}{Multi-Horizon TCN (Causal Conv1D)} & 15 phút ($t+3$) & 1.3618 & 2.9639 & 2.8593 & 0.9074 \\
+    & 30 phút ($t+6$) & 1.8612 & 4.3920 & 4.1519 & 0.7968 \\
+    & 60 phút ($t+12$) & 2.6389 & 6.1119 & 6.5628 & 0.6066 \\
+    & \textit{Trung bình} & 1.9540 & 4.4893 & 4.5247 & 0.7703 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/pems_bay_eda_overview.png}
+  \caption{Tổng quan dữ liệu tốc độ giao thông và cấu trúc đồ thị cảm biến PEMS-BAY.}
+  \label{fig:lab04_pems_eda}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/pems_bay_dcrnn_evaluation.png}
+  \caption{Đánh giá chi tiết mô hình DCRNN trên các tầm nhìn 15, 30 và 60 phút.}
+  \label{fig:lab04_pems_dcrnn}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{reports/lab04/figures/pems_bay_model_comparison.png}
+  \caption{So sánh hiệu năng đa tầm nhìn giữa DCRNN, Multi-Horizon LSTM và Multi-Horizon TCN.}
+  \label{fig:lab04_pems_comp}
+\end{figure}
+
+\subsection{Thảo luận Kỹ thuật (Giải đáp 6 Câu hỏi Trọng tâm \& Kết luận Lab 4)}
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Biến thời tiết ảnh hưởng mạnh nhất:} Độ ẩm (\texttt{humidity}, $r=-0.9224$) và nhiệt độ (\texttt{temperature}, $r=+0.8853$) tác động mạnh nhất; trong đó Residual LSTM tận dụng tín hiệu thời tiết hiệu quả nhất (+12.23\% RMSE).
+  \item \textbf{Khi nào VAR thất bại:} VAR suy giảm khi tồn tại quan hệ phi tuyến hình chữ U/ngưỡng bậc thang, đa mùa vụ phức tạp, hoặc khi số biến $K$ lớn (như 207 trạm PEMS-BAY) làm số tham số bùng nổ theo $O(p \times K^2)$.
+  \item \textbf{Thông tin XGBoost học từ thời tiết:} Học được các ngưỡng chuyển pha phi tuyến và độ trễ khí tượng (nổi bật: \texttt{humidity\_lag\_12h}, \texttt{humidity\_lag\_11h}, \texttt{temperature\_lag\_13h}, \texttt{humidity\_lag\_13h}) kết hợp pha giờ (\texttt{cos\_hour}, \texttt{sin\_hour}) và biến cuối tuần.
+  \item \textbf{Chu kỳ LSTM học được:} Với cửa sổ \texttt{lookback = 24h}, Residual LSTM nắm bắt trọn vẹn chu kỳ ngày 24h (trọng số Residual Highway mạnh nhất tại $t-1$ và $t-24$) và nhận biết gián tiếp chu kỳ tuần qua mức nền/độ dốc 24 giờ liền trước.
+  \item \textbf{Kiểm tra Overfitting của LSTM:} Không bị overfitting; Train RMSE (7.185,83 kW, $R^2=0.9928$) bám sát Test RMSE (7.261,76 kW, $R^2=0.9932$, chênh lệch $R^2$ chỉ 0.0004) nhờ Dropout(0.1), LayerNorm, CosineAnnealingLR và EarlyStopping tại Epoch 27/30.
+  \item \textbf{Machine Learning vs Deep Learning:} Trên bài toán ít biến ($K=4$, 1 bước), XGBoost huấn luyện rất nhanh (5,40s) và đạt độ chính xác cao nhất trên Hold-out, nhưng cần thiết kế thủ công 106 đặc trưng và hạn chế ngoại suy. Deep Learning (LSTM, DCRNN) tự học biểu diễn tuần tự và mở rộng tự nhiên sang đồ thị không gian -- thời gian 207 trạm, giúp DCRNN vượt trội cả TCN và LSTM ở mọi tầm nhìn (đặc biệt tại 60 phút: MAE 2,339 mph vs 2,623 và 2,639 mph).
+\end{enumerate}
